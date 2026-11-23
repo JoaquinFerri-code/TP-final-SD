@@ -1,0 +1,18 @@
+# GPS aceptada | sats=8 hdop=1.10 calidad=3
+AA 55 01 01 29 02 01 00 00 16 FD BC 15 68 FC 91 F8 38 50 00 00 01 03 01 00 00 20 03 08 00 6E 21 06 01 00 00 05 DC 03 69 84
+# GPS aceptada | sats=9 hdop=1.00 calidad=3
+AA 55 01 01 29 02 01 00 01 16 FD BC 15 47 FC 91 F8 17 50 00 00 01 03 01 00 00 20 03 09 00 64 21 06 01 00 00 05 F0 03 3E 8D
+# GPS rechazada: pocos satelites | sats=3 hdop=9.50 calidad=0
+AA 55 01 01 29 02 01 00 02 16 FD BC 15 47 FC 91 F8 17 50 00 05 01 03 01 00 00 20 03 03 03 B6 21 06 01 00 00 11 94 08 05 F1
+# GPS rechazada: salto imposible | sats=7 hdop=1.40 calidad=0
+AA 55 01 01 24 02 01 00 03 06 FD BC 15 47 FC 91 F8 17 50 00 0A 20 03 07 00 8C 21 06 01 00 00 06 40 10 30 61
+# GPS aceptada | sats=8 hdop=1.10 calidad=3
+AA 55 01 01 24 02 01 00 04 06 FD BC 15 26 FC 91 F7 F6 50 00 00 20 03 08 00 6E 21 06 01 00 00 05 FA 03 BE E6
+# GPS aceptada | sats=8 hdop=1.10 calidad=3
+AA 55 01 01 24 02 01 00 05 06 FD BC 15 68 FC 91 F8 38 50 00 00 20 03 08 00 6E 21 06 01 00 00 05 DC 03 DA 5B
+# GPS aceptada | sats=9 hdop=1.00 calidad=3
+AA 55 01 01 24 02 01 00 06 06 FD BC 15 47 FC 91 F8 17 50 00 00 20 03 09 00 64 21 06 01 00 00 05 F0 03 48 72
+# GPS rechazada: pocos satelites | sats=3 hdop=9.50 calidad=0
+AA 55 01 01 24 02 01 00 07 06 FD BC 15 47 FC 91 F8 17 50 00 05 20 03 03 03 B6 21 06 01 00 00 11 94 08 4D F1
+# GPS rechazada: salto imposible | sats=7 hdop=1.40 calidad=0
+AA 55 01 01 24 02 01 00 08 06 FD BC 15 47 FC 91 F8 17 50 00 0A 20 03 07 00 8C 21 06 01 00 00 06 40 10 E7 4E

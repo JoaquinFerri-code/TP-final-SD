@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "author": "Grupo 2 - Calidad de GPS",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-nano", "id": "nano", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-led", "id": "led1", "top": -100, "left": 120, "attrs": { "color": "lime" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": -40, "left": 125, "attrs": { "value": "220" } },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": -110, "left": 20, "attrs": { "volume": "0.5" } },
+    { "type": "wokwi-potentiometer", "id": "potBat", "top": -110, "left": -90, "attrs": {} }
+  ],
+  "connections": [
+    [ "nano:6", "r1:1", "green", [ "v0" ] ],
+    [ "r1:2", "led1:A", "green", [ "v0" ] ],
+    [ "led1:C", "nano:GND.1", "black", [ "v0" ] ],
+    [ "nano:5", "bz1:2", "orange", [ "v0" ] ],
+    [ "bz1:1", "nano:GND.1", "black", [ "v0" ] ],
+    [ "potBat:VCC", "nano:5V", "red", [ "v0" ] ],
+    [ "potBat:GND", "nano:GND.2", "black", [ "v0" ] ],
+    [ "potBat:SIG", "nano:A0", "blue", [ "v0" ] ]
+  ]
+}
