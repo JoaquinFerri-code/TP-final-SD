@@ -11,6 +11,10 @@ Cada paso es **autocontenido**: una persona o una IA puede hacerlo leyendo solo 
 
 1. Elegí el próximo paso **⬜ pendiente** cuyas dependencias estén en ✅.
 2. Cambiá su estado a 🔄 y poné tu nombre en "Responsable".
+   - La reserva se sube enseguida: al pasar un paso a 🔄, hacer commit y push solo de ese cambio antes de empezar a trabajar.
+   - Un paso en 🔄 con el nombre de otra persona no se toca sin preguntarle.
+   - Si dejás un paso a medias, volvelo a ⬜ (o dejalo en 🔄 con una nota de qué falta) y subilo.
+   - Orden sugerido para elegir el próximo paso: B1, B2, B3, B4, B5, B6, F1, F2, F3, F4, F5, B7, B8, F6, B9, I1, I2.
 3. En una sesión nueva de Claude Code (o después de `/clear`), escribí:
    > Leé `CLAUDE.md` y `PLAN.md`. Hacé el **paso X** y nada más. Al terminar, marcalo como ✅ en `PLAN.md` y anotá en "Decisiones tomadas" lo que hayas decidido.
 4. Trabajá cada paso en su propia rama (`paso-B3-pets`) y uní con un pull request a `main`.
