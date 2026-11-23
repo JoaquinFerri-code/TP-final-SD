@@ -1,0 +1,58 @@
+// Modelo de datos del backend (Plan.md, sección 4).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  phone        String?
+  createdAt    DateTime      @default(now())
+  pets         Pet[]
+  pairingCodes PairingCode[]
+}
+
+model Pet {
+  id          String       @id @default(cuid())
+  ownerId     String
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  species     String // "dog" | "cat" | "other" (se acepta cualquier string)
+  breed       String?
+  birthDate   String? // ISO 8601 o YYYY-MM-DD, tal como llega
+  photoUrl    String?
+  deviceId    String?      @unique // ID del dispositivo en Ovenbird; un collar, una mascota
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  gpsSettings GpsSettings?
+
+  @@index([ownerId])
+}
+
+model PairingCode {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId, expiresAt])
+}
+
+// Umbrales de calidad por mascota (solo los usa el paso B9, opcional).
+model GpsSettings {
+  petId       String   @id
+  pet         Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  maxHdop     Float
+  maxSpeedKmh Float
+  updatedAt   DateTime @updatedAt
+}

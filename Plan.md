@@ -236,7 +236,7 @@ Paso 0 (todos)
 
 ### Backend
 
-### B1 · Esqueleto NestJS · P1 · 🔄
+### B1 · Esqueleto NestJS · P1 · ✅
 - **Responsable:** Joaquin Ferri
 - **Depende de:** Paso 0.
 - **Leer antes:** sección 1.3, `docs/ESPECIFICACION...` §5 y §6 (modelo `Problem`).
@@ -431,3 +431,11 @@ Paso 0 (todos)
 - Email repetido en el registro: nuestro backend responde `EMAIL_ALREADY_EXISTS`; nuestro frontend acepta también `EMAIL_TAKEN`. (23/11)
 - Paso 0: el repo ya existía (GitHub, rama `main`), así que no se hizo `git init`; los documentos se movieron a `docs/` con `git mv`. `Cuenta.txt` (credenciales personales) quedó en `.gitignore`. `backend/` y `frontend/` llevan `.gitkeep` hasta B1/F1. (23/11)
 - Paso 0 verificado: `docker compose up -d` levanta el contenedor `tp_mascotas_db` (postgres:16, puerto 5432, volumen `pgdata`) en estado `healthy`, y `git status` no muestra ningún `.env`. (23/11)
+- B1: **NestJS 10** (no 11/12) porque `@ovenbird/node` 1.0.0 declara `peerDependencies: @nestjs/common ^10`; además Nest 12 es solo ESM y su plantilla trae Vitest. Con Nest 10 quedan CommonJS + Jest como pide el plan. (23/11)
+- B1: **Prisma 6** (6.19.3), no 7/8: Prisma 7 cambia a adaptadores y cliente ESM, y `latest` hoy es una RC de la 8. (23/11)
+- B1: **no trabajar el repo dentro de Google Drive.** `npm install` falla ahí (`TAR_ENTRY_ERROR EBADF`) y `node_modules` se sincronizaría. Clonar en un disco local (por ejemplo `C:\Facultad\TP-final-SD`). (23/11)
+- B1: errores RFC 9457 → `type` = `https://api.grupo2.example/problems/<code-en-kebab>` (como el ejemplo de `docs/API_Calidad_GPS.md` §3.1). `title` en castellano. Las `HttpException` 4xx de Nest salen con `code` = nombre del estado (`NOT_FOUND`, `UNAUTHORIZED`, ...). JSON mal formado → `400 INVALID_JSON`. Cualquier error no previsto (incluidas `HttpException` 5xx que no sean `AppProblem`) → `500 INTERNAL_ERROR`, con el detalle solo en el log. (23/11)
+- B1: `AppProblem(status, code, title, detail, errors?)` vive en `src/common/errors/app-problem.ts`; la paginación (`PaginationQueryDto`, `toSkipTake`, `paginate`) en `src/common/pagination/pagination.ts`. La configuración HTTP común (prefijo, CORS, `ValidationPipe`, filtro) está en `configureApp()` de `src/app.setup.ts`, que usan `main.ts` y las pruebas. (23/11)
+- B1: variables de entorno validadas con `class-validator` (`src/config/env.validation.ts`). Obligatorias: `DATABASE_URL`, `JWT_SECRET`, `OVENBIRD_CLIENT_ID`, `OVENBIRD_CLIENT_SECRET` (vacía = faltante). Las que tienen valor en `.env.example` (`PORT`, `JWT_EXPIRES_IN_S`, `OVENBIRD_URL`, `GPS_MAX_HDOP`, `GPS_MAX_SPEED_KMH`) toman ese valor por defecto. Hasta B4 se pueden poner valores provisorios en las de Ovenbird. (23/11)
+- B1: `capabilities` es pública porque todavía no hay guard global; cuando B2 agregue el guard JWT, hay que ponerle `@Public()`. (23/11)
+- B1: las pruebas Jest buscan `*.spec.ts` en `src/` y `test/`; no hay `test:e2e` aparte. `test/http.spec.ts` levanta la app sin base de datos para probar capabilities, 404, 400 y JSON inválido. (23/11)
