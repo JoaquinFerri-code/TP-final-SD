@@ -236,7 +236,8 @@ Paso 0 (todos)
 
 ### Backend
 
-### B1 · Esqueleto NestJS · P1 · ⬜
+### B1 · Esqueleto NestJS · P1 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** Paso 0.
 - **Leer antes:** sección 1.3, `docs/ESPECIFICACION...` §5 y §6 (modelo `Problem`).
 - **Hacer:**
