@@ -54,17 +54,18 @@ Copiar a mano `backend/.env.example` como `backend/.env` y completar `OVENBIRD_C
 Reemplazar `[MI NOMBRE]`:
 
 ```
-Leé CLAUDE.md y PLAN.md.
-
 1. Hacé "git pull" en main para traer lo último.
-2. Elegí UN paso para hacer: el primero que esté ⬜ pendiente, en este orden, y que tenga todas sus dependencias en ✅:
-   B1, B2, B3, B4, B5, B6, F1, F2, F3, F4, F5, B7, B8, F6, B9, I1, I2.
-   Si ya hay un paso en 🔄 con mi nombre, seguí con ese en vez de elegir otro.
-   Si ninguno está disponible, decímelo y no hagas nada.
-3. Antes de empezar, reservalo: cambiá su estado a 🔄, poné "Responsable: [MI NOMBRE]",
+2. Leé CLAUDE.md y PLAN.md completos.
+3. Elegí UN paso para hacer:
+   - Si ya hay un paso en 🔄 con mi nombre, seguí con ese.
+   - Si no, el primero que esté ⬜ pendiente, en este orden, y que tenga todas sus dependencias en ✅:
+     B1, B2, B3, B4, B5, B6, F1, F2, F3, F4, F5, B7, B8, F6, B9, I1, I2.
+   - Si ninguno está disponible, decímelo y no hagas nada.
+4. Si es un paso nuevo, reservalo antes de empezar: cambiá su estado a 🔄, poné "Responsable: [MI NOMBRE]",
    hacé commit y push solo de ese cambio en PLAN.md.
-4. Hacé ese paso y nada más, trabajando directo en main.
-5. Al terminar, verificá el criterio "Listo cuando", marcá el paso como ✅ en PLAN.md,
+5. Leé los documentos que indica el "Leer antes" de ese paso y el código que ya existe y que el paso necesita.
+6. Hacé ese paso y nada más, trabajando directo en main.
+7. Al terminar, verificá el criterio "Listo cuando", marcá el paso como ✅ en PLAN.md,
    anotá en "Decisiones tomadas" lo que hayas decidido, hacé "git pull --rebase", commit y push,
    y mostrame un resumen. Si el pull trae conflictos, mostrámelos y no los resuelvas sin preguntarme.
 
