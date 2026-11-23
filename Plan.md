@@ -252,7 +252,7 @@ Paso 0 (todos)
   - Scripts `start:dev`, `test`, `prisma:migrate`.
 - **Listo cuando:** `npm run start:dev` arranca, `/api/docs` se ve, `/api/v1/capabilities` responde, y una ruta inexistente devuelve un 404 en formato RFC 9457. Prueba Jest del filtro de errores.
 
-### B2 · Autenticación · P1 · 🔄
+### B2 · Autenticación · P1 · ✅
 - **Responsable:** Joaquin Ferri
 - **Depende de:** B1.
 - **Leer antes:** `docs/ESPECIFICACION...` §6 (`AuthToken`, `User`) y §7 (rutas Auth).
@@ -440,3 +440,11 @@ Paso 0 (todos)
 - B1: variables de entorno validadas con `class-validator` (`src/config/env.validation.ts`). Obligatorias: `DATABASE_URL`, `JWT_SECRET`, `OVENBIRD_CLIENT_ID`, `OVENBIRD_CLIENT_SECRET` (vacía = faltante). Las que tienen valor en `.env.example` (`PORT`, `JWT_EXPIRES_IN_S`, `OVENBIRD_URL`, `GPS_MAX_HDOP`, `GPS_MAX_SPEED_KMH`) toman ese valor por defecto. Hasta B4 se pueden poner valores provisorios en las de Ovenbird. (23/11)
 - B1: `capabilities` es pública porque todavía no hay guard global; cuando B2 agregue el guard JWT, hay que ponerle `@Public()`. (23/11)
 - B1: las pruebas Jest buscan `*.spec.ts` en `src/` y `test/`; no hay `test:e2e` aparte. `test/http.spec.ts` levanta la app sin base de datos para probar capabilities, 404, 400 y JSON inválido. (23/11)
+- B2: `@nestjs/jwt` 10 y `@nestjs/passport` 10 (por Nest 10), `passport-jwt` y `bcrypt` 6 (trae binarios precompilados, en Windows no hace falta compilar). Costo de bcrypt: 10. (23/11)
+- B2: el JWT lleva solo `{ sub: userId }` (más `iat`/`exp`), firmado con HS256 y `JWT_SECRET`. No hay `refreshToken` (es opcional en el acuerdo). `AuthToken` = `{ accessToken, tokenType: "Bearer", expiresIn }`. (23/11)
+- B2: `JWT_EXPIRES_IN_S` se lee siempre con `jwtExpiresInS()` (`src/auth/auth.config.ts`), que lo convierte a número: Prisma carga el `.env` en `process.env` y `ConfigService` puede devolver `"3600"` como texto, que `jsonwebtoken` tomaría como **milisegundos**. (23/11)
+- B2: guard JWT global (`APP_GUARD` en `AuthModule`). `@Public()` (`src/auth/public.decorator.ts`) en `register`, `login` y `capabilities`. `@CurrentUser()` (`src/auth/current-user.decorator.ts`) devuelve el `userId` como `string`. Token ausente, inválido, vencido o de otra clave → `401 UNAUTHORIZED`. (23/11)
+- B2: validación del registro: `password` 8..72 caracteres (bcrypt ignora lo que pasa de 72 bytes), `name` obligatorio (se recorta, máx. 100), `phone` opcional (máx. 30), `email` máx. 254. El email se normaliza (minúsculas y sin espacios) en el DTO y otra vez en `UsersService`. (23/11)
+- B2: login con email inexistente compara igual contra un hash de relleno, para que la respuesta tarde lo mismo y no revele qué emails existen. Si dos registros simultáneos chocan en el índice único (`P2002`), también sale `409 EMAIL_ALREADY_EXISTS`. `GET /auth/me` con el token de un usuario que ya no existe → `401 UNAUTHORIZED`. (23/11)
+- B2: módulo `users` con `UsersService` (`findByEmail`, `findById`, `create`, `toDto`): es el único que toca `passwordHash`; `UserDto` nunca lo incluye. No expone rutas propias (no hay rutas de usuarios en el acuerdo). (23/11)
+- B2: pruebas en `src/auth/auth.service.spec.ts` (servicio) y `test/auth.http.spec.ts` (HTTP + guard), con una tabla `User` en memoria (`test/fakes/in-memory-users.prisma.ts`), sin base de datos. Prueba manual contra Postgres: las 3 rutas responden como se espera y aparecen en Swagger (`/auth/me` con candado Bearer). (23/11)

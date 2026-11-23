@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/public.decorator';
 
 export class CapabilitiesDto {
   @ApiProperty({ example: '1' })
@@ -14,7 +15,8 @@ export const CAPABILITIES: CapabilitiesDto = {
   variants: ['gps-quality'],
 };
 
-/** Ruta pública (cuando exista el guard JWT global de B2, lleva `@Public()`). */
+/** Ruta pública: el frontend la consulta para saber qué variantes hay. */
+@Public()
 @ApiTags('capabilities')
 @Controller('capabilities')
 export class CapabilitiesController {
