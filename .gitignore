@@ -15,6 +15,3 @@ coverage/
 
 # Logs
 *.log
-
-# Credenciales personales (no versionar)
-Cuenta.txt
