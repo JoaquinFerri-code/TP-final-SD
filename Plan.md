@@ -1,0 +1,427 @@
+# PLAN · Backend y Frontend · Grupo 2 (Calidad de GPS)
+
+Plan paso a paso para construir el **backend (NestJS)** y el **frontend (Next.js)** del TP final.
+Cada paso es **autocontenido**: una persona o una IA puede hacerlo leyendo solo este archivo y los documentos que el paso indica, sin recordar conversaciones anteriores.
+
+> El firmware (collar y unidad) lo hace el otro subgrupo y **no está en este plan**.
+
+---
+
+## 0. Cómo usar este plan
+
+1. Elegí el próximo paso **⬜ pendiente** cuyas dependencias estén en ✅.
+2. Cambiá su estado a 🔄 y poné tu nombre en "Responsable".
+3. En una sesión nueva de Claude Code (o después de `/clear`), escribí:
+   > Leé `CLAUDE.md` y `PLAN.md`. Hacé el **paso X** y nada más. Al terminar, marcalo como ✅ en `PLAN.md` y anotá en "Decisiones tomadas" lo que hayas decidido.
+4. Trabajá cada paso en su propia rama (`paso-B3-pets`) y uní con un pull request a `main`.
+5. Si un paso contradice los documentos de `docs/`, **mandan los documentos**: anotalo y avisá al grupo.
+
+**Estados:** ⬜ pendiente · 🔄 en curso · ✅ terminado · ⛔ bloqueado
+
+**Roles:**
+- **P1 · Backend base**: estructura, autenticación y mascotas.
+- **P2 · Backend Ovenbird y variante**: SDK, dispositivos, token del mapa y calidad de GPS.
+- **P3 · Frontend**: todas las pantallas.
+
+---
+
+## 1. Reglas fijas (se copian a `CLAUDE.md`)
+
+### 1.1 Documentos que mandan (en este orden)
+1. `docs/ESPECIFICACION_INTEROPERABILIDAD_COMPLETA.md`, **Parte II** (contrato REST común entre los 8 grupos).
+2. `docs/API_Calidad_GPS.md` (endpoints y reglas de nuestra variante).
+3. Este plan.
+
+Si algo no está definido, elegir lo más simple, anotarlo en "Decisiones tomadas" y avisar. No inventar campos ni rutas comunes.
+
+### 1.2 Tecnologías
+| Parte | Elección |
+|---|---|
+| Backend | NestJS + TypeScript, puerto `3001` |
+| Base de datos | PostgreSQL 16 (Docker Compose) + Prisma |
+| Autenticación | JWT propio (`@nestjs/jwt` + `passport-jwt`), contraseñas con `bcrypt` |
+| Validación | `class-validator` + `class-transformer` |
+| Documentación | `@nestjs/swagger` en `/api/docs` y `/api/docs-json` |
+| Pruebas | Jest, con el SDK de Ovenbird **simulado** (mock) |
+| Frontend | Next.js (App Router) + TypeScript, puerto `3000` |
+| SDK Ovenbird | `@ovenbird/node` y `@ovenbird/react` (no están en npm; se instalan por URL, ver 1.6) |
+
+### 1.3 Contrato REST (resumen del acuerdo común)
+- Prefijo `/api/v1`. JSON en inglés y `camelCase`. IDs siempre `string`. Fechas ISO 8601 UTC (`Z`).
+- Auth: `Authorization: Bearer <accessToken>`.
+- Paginación: `?page=1&limit=20` (`limit` 1..100) → `{ data: [...], meta: { page, limit, total } }`.
+- Errores RFC 9457: `Content-Type: application/problem+json`, cuerpo `{ type, title, status, detail, code, errors? }`. `code` en `UPPER_SNAKE_CASE`.
+- `app.enableCors()` y `new ValidationPipe({ whitelist: true, forbidNonWhitelisted: false, transform: true })`.
+- Recurso ajeno → `404` (nunca `403` que revele que existe).
+- `GET /api/v1/capabilities` → `{ "apiVersion": "1", "variants": ["gps-quality"] }`.
+- Rutas de la variante marcadas en Swagger con la extensión `x-variant: gps-quality`.
+
+### 1.4 Seguridad
+- Secretos solo en `.env` (ignorado por Git). Cada carpeta tiene su `.env.example` sin valores reales.
+- El frontend **nunca** conoce `OVENBIRD_CLIENT_SECRET` ni llama a Ovenbird salvo con `@ovenbird/react`.
+- El backend habla con Ovenbird **solo** mediante `@ovenbird/node`, y siempre a través del módulo `ovenbird` (paso B4).
+- Los logs no incluyen contraseñas, tokens, `clientSecret` ni emails completos.
+
+### 1.5 Calidad
+- Un módulo NestJS por dominio: `auth`, `users`, `pets`, `devices`, `ovenbird`, `gps-quality`, `capabilities`, `prisma`.
+- DTOs validados en toda entrada (body, query, params).
+- Sin código duplicado: errores, paginación y verificación de dueño viven en un solo lugar (`common/`).
+- Cada paso de backend entrega pruebas Jest de su servicio.
+- Hacer **solo** el paso pedido. No tocar `firmware/`.
+
+### 1.6 Notas de entorno
+- SDK de nube: `npm install https://iotplatform.ovenbirdconsulting.com.ar/descargas/ovenbird-node-1.0.0.tgz`
+- SDK de React: `npm install https://iotplatform.ovenbirdconsulting.com.ar/descargas/ovenbird-react-1.0.0.tgz` (en Next.js, agregar `@ovenbird/react` a `transpilePackages`).
+- **Windows/PowerShell:** si `npm` da "la ejecución de scripts está deshabilitada", usar `npm.cmd` o ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+---
+
+## 2. Datos verificados de Ovenbird (no hace falta volver a buscarlos)
+
+Comprobado el 23/11/2026 con el dispositivo virtual y el código del SDK `@ovenbird/node` 1.0.0.
+
+### 2.1 Métodos del SDK `@ovenbird/node`
+```ts
+ob.devices.list({ limit?, cursor? })            // → { items: Device[], nextCursor? }
+ob.devices.status(deviceId)                     // → { deviceId, online, lastSeenAt, dps: { [dp]: { value, ts } } }
+ob.devices.history(deviceId, { dp, from?, to?, limit?, everyS? })  // → Array<{ ts: Date, value }>
+ob.pairing.createCode({ label? })               // → { code, expiresAt }  (vale 10 min, un solo uso)
+ob.embed.createToken({ deviceIds, ttlS? })      // → { token, expiresAt }  (1..50 dispositivos, ttlS 1..3600, default 900)
+ob.commands.send(deviceId, { dps, ttlS? }) / get / waitForAck
+ob.events.subscribe({ types?, deviceId?, onEvent, onError? })  // SSE, reanuda solo con Last-Event-ID
+```
+NestJS: `OvenbirdModule.forRoot({ baseUrl, clientId, clientSecret })` (o `forRootAsync`) desde `@ovenbird/node/nest`, que registra `OvenbirdService`.
+
+**Errores del SDK:** `OvenbirdAuthError` (401), `OvenbirdNotFoundError` (404), `OvenbirdValidationError` (422), `OvenbirdRateLimitError` (429, con `retryAfterMs`), `OvenbirdError` (resto; tiene `status`, `code`, `message`, `details`).
+
+### 2.2 Forma real de los datos
+`Device` (de `devices.list`):
+```json
+{ "deviceId": "0523e8a8-...", "productId": "ob.lora.unit", "uid": "virtual-0523e8a8",
+  "name": "Michi de prueba", "online": true, "lastSeenAt": "2026-11-23T18:55:39.606Z",
+  "createdAt": "2026-11-23T18:55:39.606Z", "metadata": { "virtual": true }, "connection": "virtual" }
+```
+`location` dentro de `devices.status(...).dps`:
+```json
+{ "value": { "fix": "3d", "lat": -38.0055, "lon": -57.5426, "hdop": 1.2 }, "ts": "2026-11-23T18:55:39.606Z" }
+```
+Cada elemento de `devices.history(id, { dp: 'location' })`: `{ "ts": "...", "value": { fix, lat, lon, hdop } }`.
+
+- `hdop` llega como decimal (1.2) y puede faltar. `fix` es `"none" | "2d" | "3d"` y puede faltar.
+- DPs de `ob.lora.unit`: `location`, `battery_pct`, `link_rssi_dbm`, `link_snr_db`, `collar_online`, `fw_version`.
+
+### 2.3 Cuidados con `devices.history`
+- **No usar `everyS`** para la calidad de GPS: saltea puntos y puede esconder un salto.
+- `limit` corta la respuesta y **no hay cursor**. Pedir los rangos por partes (un día por pedido). Si una parte devuelve exactamente `limit` puntos, partirla en dos y volver a pedir.
+- No se sabe cuánto tiempo guarda Ovenbird el historial (pendiente de verificar con datos reales).
+
+---
+
+## 3. Variables de entorno
+
+`backend/.env.example`
+```
+PORT=3001
+DATABASE_URL=postgresql://USUARIO:CLAVE@localhost:5432/tp_mascotas
+JWT_SECRET=
+JWT_EXPIRES_IN_S=3600
+OVENBIRD_URL=https://iotplatform.ovenbirdconsulting.com.ar
+OVENBIRD_CLIENT_ID=
+OVENBIRD_CLIENT_SECRET=
+GPS_MAX_HDOP=5
+GPS_MAX_SPEED_KMH=60
+```
+
+`frontend/.env.example`
+```
+NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+NEXT_PUBLIC_OVENBIRD_URL=https://iotplatform.ovenbirdconsulting.com.ar
+```
+
+Raíz `.env.example` (Docker Compose)
+```
+POSTGRES_USER=
+POSTGRES_PASSWORD=
+POSTGRES_DB=tp_mascotas
+```
+
+---
+
+## 4. Modelo de datos (Prisma)
+
+```prisma
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  phone        String?
+  createdAt    DateTime      @default(now())
+  pets         Pet[]
+  pairingCodes PairingCode[]
+}
+
+model Pet {
+  id        String       @id @default(cuid())
+  ownerId   String
+  owner     User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  species   String       // "dog" | "cat" | "other" (se acepta cualquier string, ver B3)
+  breed     String?
+  birthDate String?      // ISO 8601 o YYYY-MM-DD, tal como llega
+  photoUrl  String?
+  deviceId  String?      @unique   // ID del dispositivo en Ovenbird; único: un collar, una mascota
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  gpsSettings GpsSettings?
+  @@index([ownerId])
+}
+
+model PairingCode {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  @@index([userId, expiresAt])
+}
+
+model GpsSettings {            // solo si se hace el paso B9 (opcional)
+  petId       String   @id
+  pet         Pet      @relation(fields: [petId], references: [id], onDelete: Cascade)
+  maxHdop     Float
+  maxSpeedKmh Float
+  updatedAt   DateTime @updatedAt
+}
+```
+
+`/gps-track` usa la **opción A** (`devices.history`), así que no hay tabla de lecturas.
+
+---
+
+## 5. Orden y trabajo en paralelo
+
+```
+Paso 0 (todos)
+   ├─► B1 ─► B2 ─► B3 ─────────────┐                       (P1)
+   │     └─► B7 (clasificador)     │                       (P2)
+   │     └─► B4 ───────────────────┴─► B5 ─► B6 ─► B8 ─► B9 (P2)
+   └─► F1 ─► F2 ─► F3 ─► F4 ─► F5 ─► F6                    (P3, con datos de prueba hasta que esté el backend)
+                                         └─► I1 ─► I2      (todos)
+```
+
+---
+
+## 6. Pasos
+
+### Paso 0 · Repositorio y estructura · Todos · 🔄 (falta verificar `docker compose up -d` tras reiniciar Windows)
+- **Depende de:** nada.
+- **Leer antes:** este plan (secciones 1 y 3).
+- **Hacer:**
+  - Estructura: `backend/`, `frontend/`, `firmware/` (vacía con `.gitkeep`, es del otro subgrupo), `docs/`.
+  - Copiar a `docs/` los documentos `ESPECIFICACION_INTEROPERABILIDAD_COMPLETA.md` y `API_Calidad_GPS.md`.
+  - `.gitignore` raíz: `node_modules/`, `.env`, `.env.local`, `.env.*.local`, `dist/`, `.next/`, `coverage/`, `*.log`.
+  - `docker-compose.yml` con PostgreSQL 16, puerto `5432`, volumen persistente, credenciales tomadas del `.env` raíz. `.env.example` raíz (sección 3).
+  - `CLAUDE.md` con el contenido de la sección 1 de este plan y la indicación "leer `PLAN.md` antes de cada tarea".
+  - `README.md` con las secciones que pide la consigna, vacías: descripción de la variante, arquitectura (diagrama), cómo ejecutar cada componente, variables de entorno, decisiones de diseño, justificación de los requisitos no funcionales.
+  - `git init`, rama `main`, primer commit.
+- **Listo cuando:** `docker compose up -d` levanta Postgres y `git status` no muestra ningún `.env`.
+
+---
+
+### Backend
+
+### B1 · Esqueleto NestJS · P1 · ⬜
+- **Depende de:** Paso 0.
+- **Leer antes:** sección 1.3, `docs/ESPECIFICACION...` §5 y §6 (modelo `Problem`).
+- **Hacer:**
+  - Proyecto NestJS en `backend/`. `main.ts`: prefijo global `api/v1`, `enableCors()`, `ValidationPipe` del acuerdo, Swagger en `/api/docs` y JSON en `/api/docs-json` con esquema Bearer.
+  - `ConfigModule` global que **valida** las variables de entorno al arrancar (falta una → no arranca, con mensaje claro). `backend/.env.example` (sección 3).
+  - `PrismaModule` + `schema.prisma` completo (sección 4) + primera migración.
+  - `common/`:
+    - Filtro global de excepciones → RFC 9457 (`application/problem+json`). Los errores de `ValidationPipe` salen como `400 VALIDATION_ERROR` con `errors: [{ field, message }]`. Los errores inesperados salen como `500 INTERNAL_ERROR` sin detalles internos (el detalle va solo al log).
+    - Clase `AppProblem(status, code, title, detail)` para lanzar errores propios.
+    - Helper de paginación: DTO `PaginationQueryDto` (`page` ≥ 1, `limit` 1..100, defaults 1 y 20) y función que arma `{ data, meta }`.
+  - Módulo `capabilities`: `GET /api/v1/capabilities` público → `{ apiVersion: "1", variants: ["gps-quality"] }`.
+  - Scripts `start:dev`, `test`, `prisma:migrate`.
+- **Listo cuando:** `npm run start:dev` arranca, `/api/docs` se ve, `/api/v1/capabilities` responde, y una ruta inexistente devuelve un 404 en formato RFC 9457. Prueba Jest del filtro de errores.
+
+### B2 · Autenticación · P1 · ⬜
+- **Depende de:** B1.
+- **Leer antes:** `docs/ESPECIFICACION...` §6 (`AuthToken`, `User`) y §7 (rutas Auth).
+- **Hacer:**
+  - `POST /auth/register` `{ email, password (≥8), name, phone? }` → `201 AuthToken`. Email repetido → `409 EMAIL_ALREADY_EXISTS`.
+  - `POST /auth/login` `{ email, password }` → `200 AuthToken`. Credenciales malas → `401 INVALID_CREDENTIALS` (mismo error si el email no existe).
+  - `GET /auth/me` → `200 User` (`{ id, email, name, phone }`, nunca `passwordHash`).
+  - `AuthToken`: `{ accessToken, tokenType: "Bearer", expiresIn }`.
+  - Guard JWT **global**; decorador `@Public()` para las rutas abiertas (`register`, `login`, `capabilities`). Token inválido o ausente → `401 UNAUTHORIZED`.
+  - Decorador `@CurrentUser()` que entrega el `userId`.
+  - Email normalizado (minúsculas, sin espacios).
+- **Listo cuando:** pruebas Jest del `AuthService` (registro, email repetido, login correcto, login incorrecto) y las 3 rutas funcionan desde Swagger.
+
+### B3 · Mascotas (CRUD) · P1 · ⬜
+- **Depende de:** B2.
+- **Leer antes:** `docs/ESPECIFICACION...` §6 (`Pet`) y §7 (rutas Mascotas y reglas 1 y 2).
+- **Hacer:**
+  - `GET /pets` (paginado), `POST /pets`, `GET /pets/{petId}`, `PATCH /pets/{petId}`, `DELETE /pets/{petId}` → `204`.
+  - `species`: validar que sea string, **sin rechazar** valores fuera de `dog|cat|other` (el acuerdo pide tolerancia).
+  - Respuesta `Pet`: `{ id, name, species, breed, birthDate, photoUrl, deviceId, createdAt, updatedAt }`.
+  - Helper reutilizable `findOwnedPetOrThrow(userId, petId)` en `pets.service` → `404 PET_NOT_FOUND` si no existe **o** es de otro usuario. Lo usan B5, B6 y B8.
+  - Al borrar una mascota con collar, el vínculo desaparece con ella (el `deviceId` vive en `Pet`).
+- **Listo cuando:** pruebas Jest del `PetsService` (crear, listar paginado, aislamiento entre usuarios, editar, borrar).
+
+### B4 · Integración con Ovenbird · P2 · ⬜
+- **Depende de:** B1.
+- **Leer antes:** sección 2 de este plan, `docs/ESPECIFICACION...` §7 regla 6.
+- **Hacer:**
+  - Instalar `@ovenbird/node` (sección 1.6). `OvenbirdModule.forRootAsync` con `ConfigService`.
+  - Módulo propio `ovenbird` con un servicio **adaptador** (`OvenbirdGateway`) que es el único lugar del backend que importa el SDK. Métodos: `listAllDevices()` (recorre `nextCursor`), `getStatus(deviceId)`, `getLocationHistory(deviceId, from, to)` (aplica la sección 2.3), `createPairingCode(label?)`, `createEmbedToken(deviceIds, ttlS?)`.
+  - Traducción de errores del SDK → RFC 9457: NotFound → `404 DEVICE_NOT_FOUND`; Validation → `422 OVENBIRD_VALIDATION`; RateLimit → `429 RATE_LIMITED`; Auth, red o 5xx → `502 OVENBIRD_UNAVAILABLE`. Sin filtrar mensajes internos ni secretos.
+  - Mock del gateway para las pruebas (`test/ovenbird.mock.ts`) reutilizable por B5, B6 y B8.
+- **Listo cuando:** pruebas Jest de la traducción de errores y de la paginación de `listAllDevices`.
+
+### B5 · Dispositivos y vínculo · P2 · ⬜
+- **Depende de:** B3 y B4.
+- **Leer antes:** `docs/ESPECIFICACION...` §6 (`Device`) y §7 (rutas Dispositivos, reglas 3 y 4).
+- **Hacer:**
+  - `POST /pairing-codes` `{ label? }` → `201 { code, expiresAt }`. Guarda el código en `PairingCode` con el `userId`.
+  - `GET /devices` (paginado) → `Device[]` con `{ deviceId, name, productId, online, lastSeenAt, petId }`. Devuelve solo:
+    1. Los dispositivos vinculados a mascotas del usuario.
+    2. Los dispositivos **sin vincular** cuyo `createdAt` cae dentro de la vigencia (10 min) de algún código generado por ese usuario.
+  - `PUT /pets/{petId}/device` `{ deviceId }` → `200 Pet`. El dispositivo tiene que existir en Ovenbird (si no, `404 DEVICE_NOT_FOUND`). Vinculado a otra mascota → `409 DEVICE_ALREADY_LINKED`. La mascota ya tiene otro → `409 PET_ALREADY_HAS_DEVICE`. Mismo `deviceId` → `200` (idempotente).
+  - `DELETE /pets/{petId}/device` → `204`. Mascota sin collar → `404 DEVICE_NOT_LINKED`.
+- **Listo cuando:** pruebas Jest del `DevicesService` con el mock (filtro de `/devices`, los tres casos del `PUT`, desvincular) y prueba manual con el dispositivo virtual.
+
+### B6 · Token del mapa · P2 · ⬜
+- **Depende de:** B5.
+- **Leer antes:** `docs/ESPECIFICACION...` §7 (ruta Mapa, regla 5).
+- **Hacer:**
+  - `POST /embed-token` `{ deviceIds?, petId?, ttlS? }` → `200 { token, expiresAt }`.
+  - Sin `deviceIds` ni `petId`: todos los `deviceId` vinculados del usuario (máximo 50). Ninguno → `409 NO_LINKED_DEVICES`.
+  - Con `petId`: el de esa mascota (`findOwnedPetOrThrow`; sin collar → `409 NO_LINKED_DEVICES`).
+  - Con `deviceIds`: todos tienen que estar vinculados a mascotas del usuario; si no → `403 DEVICE_NOT_OWNED`.
+  - `ttlS` se limita a 1..3600 (default 900).
+- **Listo cuando:** pruebas Jest de los cuatro casos. Nunca aparece `clientSecret` en la respuesta.
+
+### B7 · Clasificador de calidad (función pura) · P2 · ⬜
+- **Depende de:** B1 (solo necesita el proyecto y Jest).
+- **Leer antes:** `docs/API_Calidad_GPS.md` §8.
+- **Hacer:** en `backend/src/gps-quality/classifier.ts`, funciones **sin dependencias de NestJS ni del SDK**:
+  - `accuracyMeters(hdop)` → `hdop × 2.5` redondeado a 1 decimal, o `null`.
+  - `accuracyLevel({ fix, hdop })` → `HIGH | MEDIUM | LOW | UNKNOWN | NONE` (con fix `2d` baja un nivel).
+  - `classifyTrack(points, settings)` → recibe puntos ordenados por `ts` y devuelve cada uno con `accuracy`, `accuracyM`, `filtered`, `reason`. Reglas en orden: `NO_FIX` → `LOW_QUALITY` (no se aplica si `hdop` es `null`) → `JUMP` (velocidad Haversine contra el **último punto válido**; no se aplica si pasaron más de 10 min).
+  - `settings` por defecto desde `GPS_MAX_HDOP` y `GPS_MAX_SPEED_KMH`.
+- **Listo cuando:** pruebas Jest con al menos estos casos: sin fix, lat/lon fuera de rango, HDOP alto, HDOP `null`, fix 2D, un salto aislado (el punto siguiente correcto **no** se marca), salto después de más de 10 min (no se marca), lista vacía.
+
+### B8 · Endpoints de la variante · P2 · ⬜
+- **Depende de:** B5 y B7.
+- **Leer antes:** `docs/API_Calidad_GPS.md` §5.1, §5.2 y §6.
+- **Hacer:**
+  - `GET /pets/{petId}/gps-quality`: última `location` de `getStatus`; `lastFixAt` = `ts` de ese DP; `filteredCount` = descartados del historial desde el inicio del día en hora argentina (`filteredSince`, expresado en UTC). Casos especiales del §5.1.
+  - `GET /pets/{petId}/gps-track?from&to&includeFiltered`: defaults (últimas 24 h), validación (`to > from`, rango ≤ 7 días → `400 VALIDATION_ERROR`), historial por partes (sección 2.3), `classifyTrack`, resumen (`summary`). Con `includeFiltered=false` solo devuelve los válidos, pero el resumen cuenta todos.
+  - Ambas: `findOwnedPetOrThrow`; mascota sin collar → `409 PET_HAS_NO_DEVICE`.
+  - Swagger: tag `gps-quality` y extensión `x-variant: gps-quality` en cada ruta.
+- **Listo cuando:** pruebas Jest del servicio con el mock (respuesta normal, sin lecturas, sin fix, sin HDOP, rango inválido) y prueba manual con el dispositivo virtual.
+
+### B9 · Umbrales configurables (opcional) · P2 · ⬜
+- **Depende de:** B8.
+- **Leer antes:** `docs/API_Calidad_GPS.md` §5.3.
+- **Hacer:** `GET` y `PUT /pets/{petId}/gps-settings` (`maxHdop` 1–20, `maxSpeedKmh` 5–150). Sin fila → devuelve los valores del `.env`. B8 usa los umbrales de la mascota si existen.
+- **Listo cuando:** pruebas Jest de lectura, actualización y validación de rangos.
+
+---
+
+### Frontend
+
+> Hasta que el backend esté listo, el frontend usa **datos de prueba** con la forma exacta de los ejemplos de `docs/ESPECIFICACION...` y `docs/API_Calidad_GPS.md`.
+
+### F1 · Esqueleto Next.js · P3 · ⬜
+- **Depende de:** Paso 0.
+- **Leer antes:** sección 1 y 3 de este plan, `docs/ESPECIFICACION...` §5.
+- **Hacer:**
+  - Proyecto Next.js (App Router, TypeScript) en `frontend/`. `frontend/.env.example` (sección 3).
+  - Instalar `@ovenbird/react` (sección 1.6) y agregarlo a `transpilePackages`.
+  - `lib/api.ts`: cliente único que usa `NEXT_PUBLIC_API_URL`, agrega el `Bearer`, interpreta los errores RFC 9457 (`title`, `detail`, `code`, `errors`) y ante un `401` cierra la sesión.
+  - Interruptor de datos de prueba (`NEXT_PUBLIC_USE_MOCKS=true`) para trabajar sin backend.
+  - Layout base usable en celular y escritorio, con componentes de carga y de error reutilizables.
+- **Listo cuando:** `npm run dev` arranca y el cliente maneja un error de prueba mostrando el `title` y el `detail`.
+
+### F2 · Autenticación y capacidades · P3 · ⬜
+- **Depende de:** F1 (y B2 para probar de verdad).
+- **Leer antes:** `docs/ESPECIFICACION...` §7 (Auth) y Parte III ("Todo Frontend").
+- **Hacer:**
+  - Pantallas de login y registro con validación y mensajes de error. Registro: aceptar `EMAIL_ALREADY_EXISTS` **y** `EMAIL_TAKEN`.
+  - Contexto de sesión (token + usuario de `/auth/me`) y rutas protegidas (sin sesión → login).
+  - Al iniciar sesión, pedir `GET /capabilities` y guardar `variants`. Si responde `404`, usar `variants = []`. Hook `useHasVariant('gps-quality')`.
+- **Listo cuando:** se puede registrar, entrar, ver "Mis mascotas" vacío y salir.
+
+### F3 · Mascotas · P3 · ⬜
+- **Depende de:** F2 (y B3).
+- **Leer antes:** `docs/ESPECIFICACION...` §6 (`Pet`) y §7 (Mascotas).
+- **Hacer:** listado paginado, alta, edición y baja (con confirmación propia, no `window.confirm`). Estados de carga, vacío y error.
+- **Listo cuando:** CRUD completo funcionando contra el backend o los datos de prueba.
+
+### F4 · Emparejar y vincular collar · P3 · ⬜
+- **Depende de:** F3 (y B5).
+- **Leer antes:** `docs/ESPECIFICACION...` §7 (Dispositivos).
+- **Hacer:**
+  - Botón "Emparejar collar": llama a `POST /pairing-codes` y muestra el código, la cuenta regresiva hasta `expiresAt` y las instrucciones para ingresarlo en la app Ovenbird Smart.
+  - Lista de `GET /devices` con un botón para vincular a la mascota (`PUT /pets/{petId}/device`) y otro para desvincular. Mensajes claros para cada `409`.
+- **Listo cuando:** con la app en el celular, el collar aparece en la lista y queda vinculado.
+
+### F5 · Mapa en vivo y estado · P3 · ⬜
+- **Depende de:** F4 (y B6).
+- **Leer antes:** sección 2 de este plan, consigna §7.
+- **Hacer:**
+  - `OvenbirdProvider` con `baseUrl = NEXT_PUBLIC_OVENBIRD_URL` y `getToken` → `POST /embed-token` del backend.
+  - `DeviceMap` con las mascotas vinculadas; al elegir una, el mapa la centra.
+  - Ficha de estado con `useDeviceStatus`: `OnlineBadge`, `BatteryIndicator` y última vez visto.
+  - **Averiguar** si `DeviceMap` permite dibujar encima (un círculo o una línea). Anotar el resultado en "Decisiones tomadas", porque define F6.
+- **Listo cuando:** la mascota con el dispositivo virtual se ve en el mapa con su estado.
+
+### F6 · Pantallas de calidad de GPS · P3 · ⬜
+- **Depende de:** F5 (y B8).
+- **Leer antes:** `docs/API_Calidad_GPS.md` §5 y §10.
+- **Hacer** (todo visible **solo** si `useHasVariant('gps-quality')`):
+  - Indicador de precisión junto al mapa: color por `accuracy`, texto "±X m · hace N min", descartados del día. Refresco cada 30 s. `UNKNOWN` y `NONE` con su propio texto.
+  - Círculo de radio `accuracyM` sobre el punto, si F5 confirmó que se puede; si no, solo el indicador.
+  - Pantalla "Recorrido": elegir rango, dibujar la línea con los puntos válidos e interruptor "mostrar descartados" (en gris, con el motivo). Si `DeviceMap` no dibuja líneas, usar un mapa propio (por ejemplo, `react-leaflet`) **solo con datos de nuestro backend**.
+  - Formulario de umbrales si existe B9.
+- **Listo cuando:** con el backend de otro grupo (sin `gps-quality`) estas pantallas no aparecen y nada se rompe.
+
+---
+
+### Integración y cierre
+
+### I1 · Pruebas de punta a punta · Todos · ⬜
+- **Depende de:** B8 y F6.
+- **Hacer:**
+  - Recorrido completo: registro → mascota → código → app → vincular → mapa → calidad → recorrido.
+  - Con lecturas malas: simulador de la cátedra (`lora-unit --chaos`) o la unidad real del otro subgrupo.
+  - Prueba cruzada: nuestro frontend contra el backend de otro grupo (cambiando solo `NEXT_PUBLIC_API_URL`) y al revés. Cargar en Ovenbird los orígenes necesarios (máximo 10 por proyecto).
+- **Listo cuando:** todo funciona y los problemas encontrados quedan anotados.
+
+### I2 · README y despliegue · Todos · ⬜
+- **Depende de:** I1.
+- **Hacer:** completar las secciones del README (cómo correr backend, frontend y base; variables; decisiones; justificación de cada requisito no funcional). Desplegar el frontend (y el backend si se puede) y cargar esas URLs como orígenes en Ovenbird.
+- **Listo cuando:** alguien que no es del grupo puede levantar todo siguiendo el README.
+
+---
+
+## 7. Pendientes externos
+
+| Pendiente | Con quién | Afecta a |
+|---|---|---|
+| ¿La unidad completa `LOCATION.ts` con el TLV `0x22` (hora del fix)? | Subgrupo firmware | B8 (`lastFixAt`) |
+| Dónde se descarga el simulador `lora-unit --chaos` | Docente | I1 |
+| Cuánto tiempo guarda Ovenbird el historial | Probar con datos reales | B8 (rango máximo) |
+| ¿`DeviceMap` permite dibujar encima? | P3 en F5 | F6 |
+
+## 8. Decisiones tomadas
+
+- `/gps-track` usa la opción A (`devices.history`), sin tabla de lecturas propia. (23/11)
+- Base de datos: PostgreSQL con Prisma, levantada con Docker Compose. (23/11)
+- Autenticación: JWT propio emitido por el backend. (23/11)
+- Email repetido en el registro: nuestro backend responde `EMAIL_ALREADY_EXISTS`; nuestro frontend acepta también `EMAIL_TAKEN`. (23/11)
+- Paso 0: el repo ya existía (GitHub, rama `main`), así que no se hizo `git init`; los documentos se movieron a `docs/` con `git mv`. `Cuenta.txt` (credenciales personales) quedó en `.gitignore`. `backend/` y `frontend/` llevan `.gitkeep` hasta B1/F1. (23/11)
