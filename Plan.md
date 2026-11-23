@@ -215,7 +215,7 @@ Paso 0 (todos)
 
 ## 6. Pasos
 
-### Paso 0 · Repositorio y estructura · Todos · 🔄 (falta verificar `docker compose up -d` tras reiniciar Windows)
+### Paso 0 · Repositorio y estructura · Todos · ✅
 - **Depende de:** nada.
 - **Leer antes:** este plan (secciones 1 y 3).
 - **Hacer:**
@@ -425,3 +425,4 @@ Paso 0 (todos)
 - Autenticación: JWT propio emitido por el backend. (23/11)
 - Email repetido en el registro: nuestro backend responde `EMAIL_ALREADY_EXISTS`; nuestro frontend acepta también `EMAIL_TAKEN`. (23/11)
 - Paso 0: el repo ya existía (GitHub, rama `main`), así que no se hizo `git init`; los documentos se movieron a `docs/` con `git mv`. `Cuenta.txt` (credenciales personales) quedó en `.gitignore`. `backend/` y `frontend/` llevan `.gitkeep` hasta B1/F1. (23/11)
+- Paso 0 verificado: `docker compose up -d` levanta el contenedor `tp_mascotas_db` (postgres:16, puerto 5432, volumen `pgdata`) en estado `healthy`, y `git status` no muestra ningún `.env`. (23/11)
