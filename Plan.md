@@ -252,7 +252,8 @@ Paso 0 (todos)
   - Scripts `start:dev`, `test`, `prisma:migrate`.
 - **Listo cuando:** `npm run start:dev` arranca, `/api/docs` se ve, `/api/v1/capabilities` responde, y una ruta inexistente devuelve un 404 en formato RFC 9457. Prueba Jest del filtro de errores.
 
-### B2 · Autenticación · P1 · ⬜
+### B2 · Autenticación · P1 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** B1.
 - **Leer antes:** `docs/ESPECIFICACION...` §6 (`AuthToken`, `User`) y §7 (rutas Auth).
 - **Hacer:**
