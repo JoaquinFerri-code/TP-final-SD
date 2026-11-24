@@ -278,7 +278,8 @@ Paso 0 (todos)
   - Al borrar una mascota con collar, el vínculo desaparece con ella (el `deviceId` vive en `Pet`).
 - **Listo cuando:** pruebas Jest del `PetsService` (crear, listar paginado, aislamiento entre usuarios, editar, borrar).
 
-### B4 · Integración con Ovenbird · P2 · ⬜
+### B4 · Integración con Ovenbird · P2 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** B1.
 - **Leer antes:** sección 2 de este plan, `docs/ESPECIFICACION...` §7 regla 6.
 - **Hacer:**
