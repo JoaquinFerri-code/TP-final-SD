@@ -304,7 +304,8 @@ Paso 0 (todos)
   - `DELETE /pets/{petId}/device` → `204`. Mascota sin collar → `404 DEVICE_NOT_LINKED`.
 - **Listo cuando:** pruebas Jest del `DevicesService` con el mock (filtro de `/devices`, los tres casos del `PUT`, desvincular) y prueba manual con el dispositivo virtual.
 
-### B6 · Token del mapa · P2 · ⬜
+### B6 · Token del mapa · P2 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** B5.
 - **Leer antes:** `docs/ESPECIFICACION...` §7 (ruta Mapa, regla 5).
 - **Hacer:**
