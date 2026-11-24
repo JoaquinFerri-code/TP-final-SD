@@ -290,7 +290,8 @@ Paso 0 (todos)
   - Mock del gateway para las pruebas (`test/ovenbird.mock.ts`) reutilizable por B5, B6 y B8.
 - **Listo cuando:** pruebas Jest de la traducción de errores y de la paginación de `listAllDevices`.
 
-### B5 · Dispositivos y vínculo · P2 · ⬜
+### B5 · Dispositivos y vínculo · P2 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** B3 y B4.
 - **Leer antes:** `docs/ESPECIFICACION...` §6 (`Device`) y §7 (rutas Dispositivos, reglas 3 y 4).
 - **Hacer:**
