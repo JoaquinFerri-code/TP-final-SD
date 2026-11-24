@@ -4,15 +4,15 @@ import { PrismaService } from '../../src/prisma/prisma.service';
 type PetWhere = {
   id?: string;
   ownerId?: string;
-  deviceId?: string | null | { in: string[] };
+  deviceId?: string | null | { in: string[] } | { not: null };
 };
 
 /**
  * `PrismaService` falso con solo la tabla `Pet` en memoria.
- * Implementa lo que usan `PetsService` y `DevicesService`: `findMany` (orden
+ * Implementa lo que usan `PetsService`, `DevicesService` y `EmbedTokenService`: `findMany` (orden
  * `createdAt desc, id desc`, `skip`/`take`), `count`, `create`, `findFirst`,
  * `updateMany` y `deleteMany`. `where` acepta `id`, `ownerId` y `deviceId`
- * (valor, `null` o `{ in: [...] }`). Imita el índice único de `deviceId` (`P2002`).
+ * (valor, `null`, `{ in: [...] }` o `{ not: null }`). Imita el índice único de `deviceId` (`P2002`).
  * Cada fila nueva o editada avanza 1 ms el reloj, para que el orden sea predecible.
  */
 export function createInMemoryPetsPrisma() {
@@ -26,6 +26,7 @@ export function createInMemoryPetsPrisma() {
     if (filter === null || typeof filter === 'string') {
       return pet.deviceId === filter;
     }
+    if ('not' in filter) return pet.deviceId !== null;
     return pet.deviceId !== null && filter.in.includes(pet.deviceId);
   };
 

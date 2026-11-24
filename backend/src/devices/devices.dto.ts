@@ -11,12 +11,12 @@ import { PageMetaDto } from '../common/pagination/pagination';
 import { trimOrNull, trimString } from '../common/transforms';
 
 const LABEL_MAX = 100;
-const DEVICE_ID_MAX = 128;
+export const DEVICE_ID_MAX = 128;
 /**
  * Los IDs de Ovenbird son UUID. Solo se aceptan letras, números, `-` y `_`:
  * el ID termina dentro de una URL de Ovenbird y no puede traer `/`, `.` ni `?`.
  */
-const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+export const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 /** `POST /pairing-codes`. */
 export class CreatePairingCodeDto {
