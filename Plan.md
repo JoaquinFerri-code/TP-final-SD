@@ -116,6 +116,7 @@ Cada elemento de `devices.history(id, { dp: 'location' })`: `{ "ts": "...", "val
 
 ### 2.3 Cuidados con `devices.history`
 - **No usar `everyS`** para la calidad de GPS: saltea puntos y puede esconder un salto.
+- `limit` acepta **1..200** (verificado: más que eso → `422 validation_error`, también en `devices.list`).
 - `limit` corta la respuesta y **no hay cursor**. Pedir los rangos por partes (un día por pedido). Si una parte devuelve exactamente `limit` puntos, partirla en dos y volver a pedir.
 - No se sabe cuánto tiempo guarda Ovenbird el historial (pendiente de verificar con datos reales).
 
@@ -278,7 +279,7 @@ Paso 0 (todos)
   - Al borrar una mascota con collar, el vínculo desaparece con ella (el `deviceId` vive en `Pet`).
 - **Listo cuando:** pruebas Jest del `PetsService` (crear, listar paginado, aislamiento entre usuarios, editar, borrar).
 
-### B4 · Integración con Ovenbird · P2 · 🔄
+### B4 · Integración con Ovenbird · P2 · ✅
 - **Responsable:** Joaquin Ferri
 - **Depende de:** B1.
 - **Leer antes:** sección 2 de este plan, `docs/ESPECIFICACION...` §7 regla 6.
@@ -456,3 +457,8 @@ Paso 0 (todos)
 - B3: `GET /pets` ordena por `createdAt` descendente (las más nuevas primero) con `id` como desempate, para que la paginación sea estable. (24/11)
 - B3: transformaciones `trimString`/`trimOrNull` en `src/common/transforms.ts` (`auth.dto.ts` ahora usa `trimString` de ahí). `PageMetaDto` en `common/pagination` para documentar `meta` en Swagger. (24/11)
 - B3: pruebas en `src/pets/pets.service.spec.ts` (servicio) y `test/pets.http.spec.ts` (HTTP), con una tabla `Pet` en memoria (`test/fakes/in-memory-pets.prisma.ts`). Prueba manual contra Postgres: crear, editar (cambia `updatedAt`), listar, borrar (`204`) y el `404` posterior en RFC 9457; las rutas aparecen en Swagger. (24/11)
+- B4: `@ovenbird/node` instalado por URL. Como el proyecto usa `moduleResolution` node10 (no lee `exports`), `tsconfig.json` tiene un `paths` **solo para tipos**: `@ovenbird/node/nest` → `dist/nest.d.cts`. En ejecución Node y Jest resuelven `exports` bien. (24/11)
+- B4: módulo `ovenbird` (`src/ovenbird/`): `OvenbirdModule` propio configura el del SDK con `forRootAsync` + `ConfigService` y exporta **solo** `OvenbirdGateway`. Los otros módulos importan `OvenbirdModule` e inyectan el gateway; los tipos (`OvenbirdDevice`, `OvenbirdDeviceStatus`, `HistoryPoint`) también se importan del gateway, nunca del SDK. (24/11)
+- B4: los errores del SDK se reconocen por `name`, **no** con `instanceof`: `@ovenbird/node/nest` trae su propia copia de las clases de error (distinta de la que exporta `@ovenbird/node`). Traducción en `translateOvenbirdError` (`src/ovenbird/ovenbird.errors.ts`): NotFound → `404 DEVICE_NOT_FOUND`, Validation → `422 OVENBIRD_VALIDATION`, RateLimit → `429 RATE_LIMITED` (la espera va en el `detail`, sin cabecera `Retry-After`), todo lo demás (Auth 401/403, red, timeout, 5xx, otros) → `502 OVENBIRD_UNAVAILABLE`. El mensaje de Ovenbird nunca llega a la respuesta; al log va clase, estado, código y mensaje, sin `details`. (24/11)
+- B4: el límite de Ovenbird es `limit` 1..200 (verificado con el dispositivo virtual). `listAllDevices` pide páginas de 200 y corta si un cursor se repite. `getLocationHistory` pide el DP `location` de a un día, con `limit` 200 y sin `everyS`; si una parte vuelve con 200 puntos la parte en dos (hasta 1 s), descarta duplicados por `ts` y devuelve los puntos ordenados. `value` se devuelve sin validar (lo interpreta B7/B8). Las partes se piden de a una, no en paralelo, para no gatillar el rate limit. Timeout y reintentos: los del SDK (10 s, 2 reintentos). (24/11)
+- B4: mock reutilizable en `test/ovenbird.mock.ts`: `createOvenbirdGatewayMock()`, `ovenbirdGatewayProvider(mock)`, `fakeDevice()`, `fakeStatus()`, `fakeLocationPoint()`, con la forma real de los datos (Plan §2.2). Pruebas: `src/ovenbird/ovenbird.errors.spec.ts` y `src/ovenbird/ovenbird.gateway.spec.ts`. Prueba manual con el dispositivo virtual (Nest DI real): lista, estado, historial, token de embebido y `404 DEVICE_NOT_FOUND` para un ID inexistente. (24/11)

@@ -10,6 +10,9 @@
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
+    "paths": {
+      "@ovenbird/node/nest": ["node_modules/@ovenbird/node/dist/nest.d.cts"]
+    },
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,
