@@ -10,13 +10,88 @@ _Pendiente (diagrama)._
 
 ## Cómo ejecutar cada componente
 
+### Requisitos
+
+- **Node.js 20 o superior** (lo exige `@ovenbird/node`; probado con Node 24 y npm 11).
+- **Docker** con **Docker Compose** (para PostgreSQL).
+- Las credenciales (`clientId` y `clientSecret`) de un proyecto de **Ovenbird Cloud**.
+
+> **Windows/PowerShell:** si `npm` da "la ejecución de scripts está deshabilitada", usar `npm.cmd` en lugar de `npm`, o ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+>
+> No trabajar el repositorio dentro de una carpeta sincronizada (Google Drive, OneDrive): `npm install` falla ahí.
+
 ### Base de datos
 
-_Pendiente._
+PostgreSQL 16 corre en Docker. El contenedor se llama `tp_mascotas_db`, usa el puerto `5432` y guarda los datos en el volumen `pgdata`.
+
+1. En la raíz del repositorio, copiar `.env.example` a `.env` y completar el usuario y la clave (ver [Variables de entorno](#variables-de-entorno)):
+   ```bash
+   cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+   ```
+2. Levantar la base:
+   ```bash
+   docker compose up -d
+   docker compose ps             # tiene que figurar "healthy"
+   ```
+3. Aplicar las migraciones de Prisma. Se hace desde `backend/`, después de instalar el backend y configurar su `DATABASE_URL` (pasos 1 y 2 de la sección siguiente):
+   ```bash
+   cd backend
+   npm run prisma:deploy         # aplica las migraciones que ya están en prisma/migrations
+   ```
+   Si se cambia `prisma/schema.prisma`, se crea una migración nueva con `npm run prisma:migrate` (`prisma migrate dev`).
+
+Para apagar la base: `docker compose down` (los datos quedan en el volumen). `docker compose down -v` también **borra los datos**.
 
 ### Backend
 
-_Pendiente._
+API REST en NestJS 10 + TypeScript, puerto `3001`.
+
+1. Instalar las dependencias. `@ovenbird/node` no está en npm: `package.json` ya lo trae desde la URL de descarga de Ovenbird, así que alcanza con:
+   ```bash
+   cd backend
+   npm install                   # también genera el cliente de Prisma (postinstall)
+   ```
+   Si al arrancar aparece un error del cliente de Prisma, generarlo a mano con `npm run prisma:generate`.
+2. Copiar `backend/.env.example` a `backend/.env` y completarlo. `DATABASE_URL` tiene que usar el mismo usuario, clave y base que el `.env` de la raíz.
+3. Aplicar las migraciones: `npm run prisma:deploy`. La base tiene que estar levantada.
+4. Arrancar:
+   ```bash
+   npm run start:dev             # desarrollo, se reinicia con cada cambio
+   # o bien, para producción:
+   npm run build
+   npm run start:prod
+   ```
+   Si falta una variable obligatoria o tiene un valor inválido, el backend **no arranca** y muestra cuál es.
+
+Una vez levantado:
+
+| Qué | Dónde |
+|---|---|
+| API | `http://localhost:3001/api/v1` |
+| Swagger (documentación interactiva) | `http://localhost:3001/api/docs` |
+| OpenAPI en JSON | `http://localhost:3001/api/docs-json` |
+| Prueba rápida | `GET http://localhost:3001/api/v1/capabilities` → `{ "apiVersion": "1", "variants": ["gps-quality"] }` |
+
+En Swagger, el botón **Authorize** recibe el `accessToken` de `POST /auth/login` para probar las rutas protegidas.
+
+Rutas implementadas hasta ahora:
+
+| Módulo | Rutas |
+|---|---|
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Mascotas | `GET/POST /pets`, `GET/PATCH/DELETE /pets/{petId}` |
+| Dispositivos | `POST /pairing-codes`, `GET /devices`, `PUT/DELETE /pets/{petId}/device` |
+| Variantes | `GET /capabilities` |
+
+**Pruebas:**
+
+```bash
+npm test                        # todas las pruebas (Jest)
+npm run test:cov                # con cobertura (queda en backend/coverage/)
+npm run lint                    # ESLint (corrige lo que puede)
+```
+
+Las pruebas no necesitan la base de datos ni Ovenbird: usan tablas en memoria (`test/fakes/`) y el adaptador de Ovenbird simulado (`test/ovenbird.mock.ts`). Están en `src/**/*.spec.ts` (servicios) y `test/*.spec.ts` (HTTP).
 
 ### Frontend
 
@@ -28,12 +103,56 @@ _Pendiente._
 
 ## Variables de entorno
 
-_Pendiente._
+Los archivos `.env` no se suben a Git. Cada carpeta tiene su `.env.example`, sin valores reales, para copiar. Los ejemplos de esta tabla también son inventados.
+
+**`.env` (raíz, lo usa Docker Compose)**
+
+| Variable | Para qué sirve | Ejemplo |
+|---|---|---|
+| `POSTGRES_USER` | Usuario que crea el contenedor de PostgreSQL. | `tp_user` |
+| `POSTGRES_PASSWORD` | Clave de ese usuario. | `una-clave-local` |
+| `POSTGRES_DB` | Nombre de la base. | `tp_mascotas` |
+
+**`backend/.env`**
+
+| Variable | Obligatoria | Para qué sirve | Ejemplo |
+|---|:---:|---|---|
+| `PORT` | no (`3001`) | Puerto HTTP del backend. | `3001` |
+| `DATABASE_URL` | **sí** | Conexión de Prisma a PostgreSQL. Mismo usuario, clave y base que el `.env` raíz. | `postgresql://tp_user:una-clave-local@localhost:5432/tp_mascotas` |
+| `JWT_SECRET` | **sí** | Clave con la que se firman los JWT (HS256). Larga y aleatoria. | `<texto aleatorio de 64 caracteres>` |
+| `JWT_EXPIRES_IN_S` | no (`3600`) | Vida del token, en segundos. | `3600` |
+| `OVENBIRD_URL` | no | URL base de Ovenbird Cloud. | `https://iotplatform.ovenbirdconsulting.com.ar` |
+| `OVENBIRD_CLIENT_ID` | **sí** | ID de cliente del proyecto de Ovenbird. | `<client-id-del-proyecto>` |
+| `OVENBIRD_CLIENT_SECRET` | **sí** | Secreto del proyecto de Ovenbird. Solo lo conoce el backend, nunca el frontend. | `<client-secret-del-proyecto>` |
+| `GPS_MAX_HDOP` | no (`5`) | HDOP máximo para considerar una lectura válida (variante de calidad de GPS). | `5` |
+| `GPS_MAX_SPEED_KMH` | no (`60`) | Velocidad máxima entre dos puntos antes de marcar un salto (variante de calidad de GPS). | `60` |
+
+Una variable vacía (`JWT_SECRET=`) cuenta como faltante. Para generar un `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+
+**`frontend/.env`**: _Pendiente._
 
 ## Decisiones de diseño
 
-_Pendiente._
+El registro completo, con fechas, está en la sección "Decisiones tomadas" de [`Plan.md`](Plan.md). Estas son las principales del backend.
+
+- **NestJS 10 y Prisma 6, no las últimas versiones.** `@ovenbird/node` declara compatibilidad solo con `@nestjs/common` 10, y NestJS 12 y Prisma 7 pasan a ESM y cambian las pruebas. Con estas versiones el proyecto sigue en CommonJS + Jest.
+- **Un módulo por dominio y lo común en un solo lugar.** Los módulos son `auth`, `users`, `pets`, `devices`, `ovenbird`, `capabilities` y `prisma`. En `common/` están los errores (`AppProblem` y el filtro RFC 9457), la paginación y las validaciones reutilizables. La verificación de dueño de una mascota es una sola función: `findOwnedPetOrThrow`.
+- **Autenticación con JWT propio.** El token lleva solo el ID del usuario. Un guard global exige token en todas las rutas, salvo las marcadas con `@Public()`: registro, login y `capabilities`. Las contraseñas se guardan con `bcrypt`. Un login con un email inexistente tarda lo mismo que uno con clave incorrecta, así no se puede averiguar qué emails están registrados.
+- **Ovenbird detrás de un adaptador.** `OvenbirdGateway` es el único lugar que usa el SDK. Traduce sus errores a nuestro formato y resuelve dos límites de Ovenbird: `limit` va de 1 a 200, y el historial no tiene cursor. Por eso el historial se pide de a un día y, si una parte vuelve llena, se parte en dos, para no perder puntos. Los errores del SDK se reconocen por nombre y no con `instanceof`, porque el módulo de NestJS del SDK trae su propia copia de las clases de error.
+- **Qué collares ve cada usuario (`GET /devices`).** Ve los vinculados a sus mascotas y los libres que aparecieron en Ovenbird durante los 10 minutos de vigencia de algún código de emparejamiento suyo. La ventana se calcula con el `expiresAt` que da Ovenbird, así las dos puntas usan el mismo reloj que el `createdAt` del collar. Cuentan todos los códigos del usuario, no solo los vigentes: un collar emparejado que no se vinculó enseguida no desaparece de la lista.
+- **Vincular un collar (`PUT /pets/{petId}/device`) exige poder verlo.** Solo se vincula un collar que el usuario ve en `GET /devices`: uno que apareció durante uno de sus códigos. Si no, la respuesta es `404 DEVICE_NOT_FOUND`, igual que para un collar que no existe, así no se revela que existe. Esto impide adueñarse de un collar ajeno conociendo solo su ID. La única excepción son los dispositivos virtuales de Ovenbird (`metadata.virtual = true`), que se vinculan sin código para poder probar. Un collar ya vinculado a otra mascota da `409 DEVICE_ALREADY_LINKED`, como pide el acuerdo común. Repetir el vínculo existente devuelve `200` sin consultar Ovenbird. Si dos pedidos chocan, decide el índice único de `deviceId` en la base.
+- **El `deviceId` solo acepta letras, números, `-` y `_`.** El SDK lo pega en la URL de Ovenbird sin codificarlo. Con un `../` se podría llegar a otra ruta de Ovenbird con nuestras credenciales.
+- **Recorrido del GPS desde el historial de Ovenbird.** Para `/gps-track` se usa la "opción A": el historial de Ovenbird, sin una tabla de lecturas propia.
 
 ## Justificación de los requisitos no funcionales
 
-_Pendiente._
+Solo lo que ya está resuelto en el backend. El frontend, el firmware y la variante de calidad de GPS están pendientes.
+
+- **Interoperabilidad.** El backend respeta el contrato común de los 8 grupos, así cualquier frontend puede usarlo cambiando solo la URL: prefijo `/api/v1`, JSON en inglés y `camelCase`, IDs como texto, fechas ISO 8601 en UTC, paginación `{ data, meta }` y `GET /capabilities`. Swagger documenta cada ruta, con sus códigos de error.
+- **Errores uniformes (RFC 9457).** Todas las respuestas de error son `application/problem+json` con `{ type, title, status, detail, code }`. Un filtro global se encarga de esto, así no depende de cada ruta. Los errores de validación salen como `400 VALIDATION_ERROR` con la lista de campos. Un error inesperado sale como `500 INTERNAL_ERROR` sin detalles internos: el detalle va solo al log. Los errores de Ovenbird se traducen (`404`, `422`, `429`, `502`) sin copiar sus mensajes.
+- **Aislamiento entre usuarios.** Un recurso de otro usuario responde `404`, nunca `403`, así no se revela que existe. El filtro por dueño va en la misma consulta a la base. Lo mismo vale para los collares: un usuario no ve ni puede vincular los que no emparejó.
+- **Manejo de secretos.** Las credenciales viven solo en archivos `.env`, que Git ignora; los `.env.example` no tienen valores reales. El `clientSecret` de Ovenbird solo lo usa el backend. Las contraseñas se guardan con `bcrypt` y nunca salen en una respuesta. Los logs no incluyen contraseñas, tokens ni secretos.
+- **Validación de entradas.** Cada body, query y parámetro pasa por un DTO validado. Los campos que no están declarados se descartan, por ejemplo un `deviceId` en `PATCH /pets`. La configuración también se valida al arrancar.
+- **Desacople y mantenibilidad.** Ovenbird está detrás de un adaptador (`OvenbirdGateway`). Si cambia el SDK o su forma de errores, se toca un solo módulo, y el resto del backend se puede probar sin Ovenbird. Cada dominio es un módulo NestJS y no hay lógica duplicada.
+- **Robustez ante concurrencia y fallas.** El vínculo collar ↔ mascota está protegido por un índice único, así dos pedidos simultáneos no pueden dejar un collar en dos mascotas. Repetir un vínculo existente no cambia nada (idempotente). El SDK reintenta los errores de red, los `5xx` y los `429`. Si Ovenbird no responde, la API devuelve `502` en vez de colgarse o filtrar el error.
+- **Pruebas automáticas.** Cada paso del backend trae pruebas Jest de su servicio y de sus rutas HTTP. El SDK de Ovenbird está **simulado** y la base se reemplaza por tablas en memoria, así las pruebas corren sin red ni Docker. Además, cada paso se probó a mano contra PostgreSQL y, cuando correspondía, contra el dispositivo virtual de Ovenbird.
