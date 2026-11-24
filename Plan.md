@@ -266,7 +266,8 @@ Paso 0 (todos)
   - Email normalizado (minúsculas, sin espacios).
 - **Listo cuando:** pruebas Jest del `AuthService` (registro, email repetido, login correcto, login incorrecto) y las 3 rutas funcionan desde Swagger.
 
-### B3 · Mascotas (CRUD) · P1 · ⬜
+### B3 · Mascotas (CRUD) · P1 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** B2.
 - **Leer antes:** `docs/ESPECIFICACION...` §6 (`Pet`) y §7 (rutas Mascotas y reglas 1 y 2).
 - **Hacer:**
