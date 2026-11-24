@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, User } from '@prisma/client';
+import { User } from '@prisma/client';
 import { AppProblem } from '../common/errors/app-problem';
+import { isUniqueViolation } from '../common/prisma-errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeEmail, UserDto } from './user.dto';
 
@@ -52,10 +53,7 @@ export class UsersService {
       });
     } catch (error) {
       // Dos registros simultáneos con el mismo email: lo frena el índice único.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
+      if (isUniqueViolation(error)) {
         throw emailAlreadyExists();
       }
       throw error;

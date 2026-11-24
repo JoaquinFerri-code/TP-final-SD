@@ -1,12 +1,18 @@
-import { Pet } from '@prisma/client';
+import { Pet, Prisma } from '@prisma/client';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
-type PetWhere = { id?: string; ownerId?: string };
+type PetWhere = {
+  id?: string;
+  ownerId?: string;
+  deviceId?: string | null | { in: string[] };
+};
 
 /**
  * `PrismaService` falso con solo la tabla `Pet` en memoria.
- * Implementa lo que usa `PetsService`: `findMany` (orden `createdAt desc, id desc`,
- * `skip`/`take`), `count`, `create`, `findFirst`, `updateMany` y `deleteMany`.
+ * Implementa lo que usan `PetsService` y `DevicesService`: `findMany` (orden
+ * `createdAt desc, id desc`, `skip`/`take`), `count`, `create`, `findFirst`,
+ * `updateMany` y `deleteMany`. `where` acepta `id`, `ownerId` y `deviceId`
+ * (valor, `null` o `{ in: [...] }`). Imita el índice único de `deviceId` (`P2002`).
  * Cada fila nueva o editada avanza 1 ms el reloj, para que el orden sea predecible.
  */
 export function createInMemoryPetsPrisma() {
@@ -15,9 +21,29 @@ export function createInMemoryPetsPrisma() {
   let clock = Date.parse('2026-11-23T12:00:00.000Z');
   const now = () => new Date(clock++);
 
+  const matchesDevice = (pet: Pet, filter: PetWhere['deviceId']) => {
+    if (filter === undefined) return true;
+    if (filter === null || typeof filter === 'string') {
+      return pet.deviceId === filter;
+    }
+    return pet.deviceId !== null && filter.in.includes(pet.deviceId);
+  };
+
   const matches = (pet: Pet, where: PetWhere = {}) =>
     (where.id === undefined || pet.id === where.id) &&
-    (where.ownerId === undefined || pet.ownerId === where.ownerId);
+    (where.ownerId === undefined || pet.ownerId === where.ownerId) &&
+    matchesDevice(pet, where.deviceId);
+
+  /** Como el `@unique` de `deviceId` en Postgres. */
+  const assertDeviceFree = (deviceId: unknown, except: Pet[]) => {
+    if (typeof deviceId !== 'string') return;
+    if (pets.some((p) => p.deviceId === deviceId && !except.includes(p))) {
+      throw new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+        code: 'P2002',
+        clientVersion: 'test',
+      });
+    }
+  };
 
   const prisma = {
     pet: {
@@ -74,6 +100,7 @@ export function createInMemoryPetsPrisma() {
           const changes = Object.fromEntries(
             Object.entries(data).filter(([, v]) => v !== undefined),
           );
+          assertDeviceFree(changes.deviceId, found);
           for (const pet of found) {
             Object.assign(pet, changes, { updatedAt: now() });
           }
