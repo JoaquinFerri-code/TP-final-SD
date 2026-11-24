@@ -266,7 +266,7 @@ Paso 0 (todos)
   - Email normalizado (minúsculas, sin espacios).
 - **Listo cuando:** pruebas Jest del `AuthService` (registro, email repetido, login correcto, login incorrecto) y las 3 rutas funcionan desde Swagger.
 
-### B3 · Mascotas (CRUD) · P1 · 🔄
+### B3 · Mascotas (CRUD) · P1 · ✅
 - **Responsable:** Joaquin Ferri
 - **Depende de:** B2.
 - **Leer antes:** `docs/ESPECIFICACION...` §6 (`Pet`) y §7 (rutas Mascotas y reglas 1 y 2).
@@ -449,3 +449,9 @@ Paso 0 (todos)
 - B2: login con email inexistente compara igual contra un hash de relleno, para que la respuesta tarde lo mismo y no revele qué emails existen. Si dos registros simultáneos chocan en el índice único (`P2002`), también sale `409 EMAIL_ALREADY_EXISTS`. `GET /auth/me` con el token de un usuario que ya no existe → `401 UNAUTHORIZED`. (23/11)
 - B2: módulo `users` con `UsersService` (`findByEmail`, `findById`, `create`, `toDto`): es el único que toca `passwordHash`; `UserDto` nunca lo incluye. No expone rutas propias (no hay rutas de usuarios en el acuerdo). (23/11)
 - B2: pruebas en `src/auth/auth.service.spec.ts` (servicio) y `test/auth.http.spec.ts` (HTTP + guard), con una tabla `User` en memoria (`test/fakes/in-memory-users.prisma.ts`), sin base de datos. Prueba manual contra Postgres: las 3 rutas responden como se espera y aparecen en Swagger (`/auth/me` con candado Bearer). (23/11)
+- B3: módulo `pets` (`PetsService` exportado). `findOwnedPetOrThrow(userId, petId)` vive en `src/pets/pets.service.ts` (como pide el paso) y es **la** verificación de dueño: no existe o es de otro usuario → `404 PET_NOT_FOUND`. `update` y `remove` filtran por `{ id, ownerId }` en la misma consulta (`updateMany`/`deleteMany`), así que tampoco revelan mascotas ajenas. (24/11)
+- B3: `deviceId` **no** se recibe en `POST` ni en `PATCH /pets` (el `ValidationPipe` lo descarta en silencio); solo se cambia con `PUT/DELETE /pets/{petId}/device` (B5). La respuesta `Pet` nunca incluye `ownerId`. (24/11)
+- B3: validación: `name` (1..100) y `species` (1..50) obligatorios al crear, se recortan; `species` acepta cualquier texto, guardado tal como llega (sin pasar a minúsculas). `breed` (máx. 100), `birthDate` (máx. 40, sin validar el formato: se guarda tal como llega) y `photoUrl` (máx. 2048, sin exigir URL) son opcionales; `""` se guarda como `null`. En `PATCH`, `null` borra los opcionales, pero `name`/`species` en `null` o vacíos → `400 VALIDATION_ERROR`. (24/11)
+- B3: `GET /pets` ordena por `createdAt` descendente (las más nuevas primero) con `id` como desempate, para que la paginación sea estable. (24/11)
+- B3: transformaciones `trimString`/`trimOrNull` en `src/common/transforms.ts` (`auth.dto.ts` ahora usa `trimString` de ahí). `PageMetaDto` en `common/pagination` para documentar `meta` en Swagger. (24/11)
+- B3: pruebas en `src/pets/pets.service.spec.ts` (servicio) y `test/pets.http.spec.ts` (HTTP), con una tabla `Pet` en memoria (`test/fakes/in-memory-pets.prisma.ts`). Prueba manual contra Postgres: crear, editar (cambia `updatedAt`), listar, borrar (`204`) y el `404` posterior en RFC 9457; las rutas aparecen en Swagger. (24/11)

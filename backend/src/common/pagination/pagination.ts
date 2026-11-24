@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, Max, Min } from 'class-validator';
 
@@ -30,6 +30,21 @@ export interface PageMeta {
   page: number;
   limit: number;
   total: number;
+}
+
+/** `meta` de las respuestas paginadas, para Swagger. */
+export class PageMetaDto implements PageMeta {
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20 })
+  limit!: number;
+
+  @ApiProperty({
+    example: 1,
+    description: 'Total de elementos (no de páginas)',
+  })
+  total!: number;
 }
 
 export interface Paginated<T> {

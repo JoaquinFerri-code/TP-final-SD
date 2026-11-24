@@ -8,13 +8,11 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { trimString } from '../common/transforms';
 import { normalizeEmail } from '../users/user.dto';
 
 const toNormalizedEmail = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? normalizeEmail(value) : value;
-
-const toTrimmed = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
 
 export class RegisterDto {
   @ApiProperty({ example: 'ana@example.com' })
@@ -31,7 +29,7 @@ export class RegisterDto {
   password!: string;
 
   @ApiProperty({ example: 'Ana Pérez' })
-  @Transform(toTrimmed)
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
@@ -42,7 +40,7 @@ export class RegisterDto {
     nullable: true,
     type: String,
   })
-  @Transform(toTrimmed)
+  @Transform(trimString)
   @IsOptional()
   @IsString()
   @MaxLength(30)
