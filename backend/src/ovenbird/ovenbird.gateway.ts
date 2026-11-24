@@ -66,6 +66,11 @@ export class OvenbirdGateway {
     return devices;
   }
 
+  /** Un dispositivo (con `createdAt` y `metadata`). No existe → `404 DEVICE_NOT_FOUND`. */
+  getDevice(deviceId: string): Promise<OvenbirdDevice> {
+    return this.call('devices.get', () => this.ob.devices.get(deviceId));
+  }
+
   getStatus(deviceId: string): Promise<OvenbirdDeviceStatus> {
     return this.call('devices.status', () => this.ob.devices.status(deviceId));
   }

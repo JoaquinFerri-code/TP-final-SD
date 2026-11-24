@@ -15,6 +15,7 @@ function createSdk() {
   const sdk = {
     devices: {
       list: jest.fn(),
+      get: jest.fn(),
       status: jest.fn(),
       history: jest.fn(),
     },
@@ -89,7 +90,26 @@ describe('OvenbirdGateway', () => {
     });
   });
 
-  describe('getStatus / createPairingCode / createEmbedToken', () => {
+  describe('getDevice / getStatus / createPairingCode / createEmbedToken', () => {
+    it('getDevice devuelve el dispositivo de devices.get y traduce NotFound', async () => {
+      const { sdk, gateway } = createSdk();
+      const device = fakeDevice({ deviceId: 'dev-1' });
+      sdk.devices.get.mockResolvedValueOnce(device);
+      sdk.devices.get.mockRejectedValueOnce(
+        new OvenbirdNotFoundError(
+          404,
+          'not_found',
+          'Dispositivo no encontrado',
+        ),
+      );
+
+      await expect(gateway.getDevice('dev-1')).resolves.toBe(device);
+      await expect(gateway.getDevice('x')).rejects.toMatchObject({
+        code: 'DEVICE_NOT_FOUND',
+      });
+      expect(sdk.devices.get.mock.calls).toEqual([['dev-1'], ['x']]);
+    });
+
     it('traduce NotFound a 404 DEVICE_NOT_FOUND', async () => {
       const { sdk, gateway } = createSdk();
       sdk.devices.status.mockRejectedValue(

@@ -7,6 +7,7 @@ import {
   toSkipTake,
 } from '../common/pagination/pagination';
 import { isUniqueViolation } from '../common/prisma-errors';
+import { deviceNotFound } from '../ovenbird/ovenbird.errors';
 import { OvenbirdDevice, OvenbirdGateway } from '../ovenbird/ovenbird.gateway';
 import { PetDto } from '../pets/pets.dto';
 import { PetsService, toPetDto } from '../pets/pets.service';
@@ -108,7 +109,9 @@ export class DevicesService {
    * Regla 4 del acuerdo. Mismo `deviceId` que ya tiene → `200` sin cambios.
    * Otro collar en la mascota → `409 PET_ALREADY_HAS_DEVICE`.
    * Collar en otra mascota (de cualquier usuario) → `409 DEVICE_ALREADY_LINKED`.
-   * Collar que no existe en Ovenbird → `404 DEVICE_NOT_FOUND`.
+   * Collar libre que no existe en Ovenbird **o** que el usuario no puede ver según
+   * la regla 3 (no apareció durante un código suyo) → `404 DEVICE_NOT_FOUND`.
+   * Excepción para pruebas: los dispositivos con `metadata.virtual = true`.
    */
   async link(userId: string, petId: string, deviceId: string): Promise<PetDto> {
     const pet = await this.pets.findOwnedPetOrThrow(userId, petId);
@@ -118,8 +121,12 @@ export class DevicesService {
     const other = await this.prisma.pet.findFirst({ where: { deviceId } });
     if (other) throw deviceAlreadyLinked();
 
-    // Existe en Ovenbird; si no, el gateway lanza 404 DEVICE_NOT_FOUND.
-    await this.ovenbird.getStatus(deviceId);
+    // No existe en Ovenbird → el gateway lanza 404 DEVICE_NOT_FOUND.
+    const device = await this.ovenbird.getDevice(deviceId);
+    if (!isVirtual(device)) {
+      const pairedByUser = await this.pairedByUser(userId, [device]);
+      if (!pairedByUser(device)) throw deviceNotFound();
+    }
 
     const linked = await this.saveLink(userId, petId, deviceId);
     if (!linked) {
@@ -209,6 +216,11 @@ export function toDeviceDto(
     lastSeenAt: device.lastSeenAt ? device.lastSeenAt.toISOString() : null,
     petId,
   };
+}
+
+/** Dispositivo virtual de Ovenbird (`metadata.virtual = true`): se puede vincular sin código. */
+function isVirtual(device: OvenbirdDevice): boolean {
+  return device.metadata?.virtual === true;
 }
 
 /** Más nuevos primero (por `createdAt` en Ovenbird); `deviceId` desempata. */

@@ -22,9 +22,17 @@ export type OvenbirdGatewayMock = {
     : never;
 };
 
+/**
+ * Valores por defecto: sin dispositivos ni historial; `getDevice` devuelve un
+ * dispositivo **virtual** (`metadata.virtual = true`, como el de Ovenbird), que se
+ * puede vincular sin código de emparejamiento.
+ */
 export function createOvenbirdGatewayMock(): OvenbirdGatewayMock {
   return {
     listAllDevices: jest.fn().mockResolvedValue([]),
+    getDevice: jest
+      .fn()
+      .mockImplementation(async (deviceId: string) => fakeDevice({ deviceId })),
     getStatus: jest
       .fn()
       .mockImplementation(async (deviceId: string) => fakeStatus({ deviceId })),
@@ -45,7 +53,10 @@ export function ovenbirdGatewayProvider(mock: OvenbirdGatewayMock): Provider {
   return { provide: OvenbirdGateway, useValue: mock };
 }
 
-/** Dispositivo con la forma real de `devices.list` (Plan §2.2). */
+/**
+ * Dispositivo con la forma real de `devices.list` (Plan §2.2). Por defecto es
+ * virtual (`metadata: { virtual: true }`); para uno real, pasar `metadata: {}`.
+ */
 export function fakeDevice(
   overrides: Partial<OvenbirdDevice> = {},
 ): OvenbirdDevice {

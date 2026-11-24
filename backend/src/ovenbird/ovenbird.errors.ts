@@ -24,6 +24,19 @@ function asSdkError(error: unknown): SdkErrorLike | null {
 }
 
 /**
+ * `404 DEVICE_NOT_FOUND`. El mismo error para "no existe en Ovenbird" y para
+ * "existe pero este usuario no lo puede usar", así no se revela cuál de los dos es.
+ */
+export function deviceNotFound(): AppProblem {
+  return new AppProblem(
+    404,
+    'DEVICE_NOT_FOUND',
+    'Dispositivo no encontrado',
+    'No hay un dispositivo con ese ID disponible para este usuario',
+  );
+}
+
+/**
  * Traduce cualquier error de una llamada a Ovenbird a un `AppProblem` (RFC 9457).
  * Nunca copia el mensaje de Ovenbird a la respuesta: solo textos propios.
  *
@@ -37,12 +50,7 @@ export function translateOvenbirdError(error: unknown): AppProblem {
 
   switch (asSdkError(error)?.name) {
     case 'OvenbirdNotFoundError':
-      return new AppProblem(
-        404,
-        'DEVICE_NOT_FOUND',
-        'Dispositivo no encontrado',
-        'El dispositivo no existe en Ovenbird',
-      );
+      return deviceNotFound();
     case 'OvenbirdValidationError':
       return new AppProblem(
         422,

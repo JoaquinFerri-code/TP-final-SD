@@ -240,19 +240,19 @@ describe('DevicesService', () => {
 
       expect(res).toMatchObject({ id: pet.id, deviceId: 'dev-1' });
       expect(res).not.toHaveProperty('ownerId');
-      expect(ovenbird.getStatus).toHaveBeenCalledWith('dev-1');
+      expect(ovenbird.getDevice).toHaveBeenCalledWith('dev-1');
       expect(pets[0].deviceId).toBe('dev-1');
     });
 
     it('mismo deviceId otra vez → 200 sin cambios (idempotente)', async () => {
       const pet = await newPet(ANA);
       const first = await service.link(ANA, pet.id, 'dev-1');
-      ovenbird.getStatus.mockClear();
+      ovenbird.getDevice.mockClear();
 
       const second = await service.link(ANA, pet.id, 'dev-1');
 
       expect(second).toEqual(first);
-      expect(ovenbird.getStatus).not.toHaveBeenCalled();
+      expect(ovenbird.getDevice).not.toHaveBeenCalled();
     });
 
     it('dispositivo vinculado a otra mascota → 409 DEVICE_ALREADY_LINKED', async () => {
@@ -289,7 +289,7 @@ describe('DevicesService', () => {
 
     it('dispositivo que no existe en Ovenbird → 404 DEVICE_NOT_FOUND', async () => {
       const pet = await newPet(ANA);
-      ovenbird.getStatus.mockRejectedValue(deviceNotFoundInOvenbird());
+      ovenbird.getDevice.mockRejectedValue(deviceNotFoundInOvenbird());
 
       await expectProblem(
         service.link(ANA, pet.id, 'no-existe'),
@@ -307,15 +307,15 @@ describe('DevicesService', () => {
         404,
         'PET_NOT_FOUND',
       );
-      expect(ovenbird.getStatus).not.toHaveBeenCalled();
+      expect(ovenbird.getDevice).not.toHaveBeenCalled();
     });
 
     it('si otro pedido vincula el mismo collar mientras tanto → 409 DEVICE_ALREADY_LINKED', async () => {
       const anaPet = await newPet(ANA);
       const betoPet = await newPet(BETO);
-      ovenbird.getStatus.mockImplementationOnce(async () => {
+      ovenbird.getDevice.mockImplementationOnce(async () => {
         pets.find((p) => p.id === betoPet.id)!.deviceId = 'dev-1';
-        return {} as never;
+        return fakeDevice({ deviceId: 'dev-1' });
       });
 
       await expectProblem(
@@ -327,9 +327,9 @@ describe('DevicesService', () => {
 
     it('si otro pedido le pone otro collar a la mascota mientras tanto → 409 PET_ALREADY_HAS_DEVICE', async () => {
       const anaPet = await newPet(ANA);
-      ovenbird.getStatus.mockImplementationOnce(async () => {
+      ovenbird.getDevice.mockImplementationOnce(async () => {
         pets.find((p) => p.id === anaPet.id)!.deviceId = 'dev-otro';
-        return {} as never;
+        return fakeDevice({ deviceId: 'dev-1' });
       });
 
       await expectProblem(
@@ -337,6 +337,104 @@ describe('DevicesService', () => {
         409,
         'PET_ALREADY_HAS_DEVICE',
       );
+    });
+  });
+
+  describe('link: solo collares que el usuario puede ver (regla 3)', () => {
+    /** Dispositivo real (no virtual) que Ovenbird creó en `createdAt`. */
+    const realDevice = (deviceId: string, createdAt: string) =>
+      fakeDevice({ deviceId, metadata: {}, createdAt: new Date(createdAt) });
+
+    const serve = (device: ReturnType<typeof realDevice>) =>
+      ovenbird.getDevice.mockResolvedValue(device);
+
+    it('collar real aparecido durante un código del usuario → 200', async () => {
+      const pet = await newPet(ANA);
+      addCode(ANA, '2026-11-24T10:10:00.000Z');
+      serve(realDevice('dev-real', '2026-11-24T10:05:00.000Z'));
+
+      await expect(
+        service.link(ANA, pet.id, 'dev-real'),
+      ).resolves.toMatchObject({ deviceId: 'dev-real' });
+    });
+
+    it('collar real sin ningún código del usuario → 404 DEVICE_NOT_FOUND', async () => {
+      const pet = await newPet(ANA);
+      serve(realDevice('dev-real', '2026-11-24T10:05:00.000Z'));
+
+      await expectProblem(
+        service.link(ANA, pet.id, 'dev-real'),
+        404,
+        'DEVICE_NOT_FOUND',
+      );
+      expect(pets[0].deviceId).toBeNull();
+    });
+
+    it('collar real aparecido fuera de la ventana del código → 404 DEVICE_NOT_FOUND', async () => {
+      const pet = await newPet(ANA);
+      addCode(ANA, '2026-11-24T10:10:00.000Z');
+      serve(realDevice('dev-real', '2026-11-24T10:10:00.001Z'));
+
+      await expectProblem(
+        service.link(ANA, pet.id, 'dev-real'),
+        404,
+        'DEVICE_NOT_FOUND',
+      );
+    });
+
+    it('collar real aparecido durante el código de otro usuario: solo ese usuario lo vincula', async () => {
+      const anaPet = await newPet(ANA);
+      const betoPet = await newPet(BETO);
+      addCode(BETO, '2026-11-24T10:10:00.000Z');
+      serve(realDevice('dev-beto', '2026-11-24T10:05:00.000Z'));
+
+      await expectProblem(
+        service.link(ANA, anaPet.id, 'dev-beto'),
+        404,
+        'DEVICE_NOT_FOUND',
+      );
+      await expect(
+        service.link(BETO, betoPet.id, 'dev-beto'),
+      ).resolves.toMatchObject({ deviceId: 'dev-beto' });
+    });
+
+    it('el 404 es idéntico al de un collar que no existe en Ovenbird', async () => {
+      const pet = await newPet(ANA);
+      serve(realDevice('dev-real', '2026-11-24T10:05:00.000Z'));
+      const hidden = await service
+        .link(ANA, pet.id, 'dev-real')
+        .catch((e) => e);
+      ovenbird.getDevice.mockRejectedValue(deviceNotFoundInOvenbird());
+      const missing = await service.link(ANA, pet.id, 'x').catch((e) => e);
+
+      expect((hidden as AppProblem).toProblem()).toEqual(
+        (missing as AppProblem).toProblem(),
+      );
+    });
+
+    it('excepción: un dispositivo virtual se vincula sin código', async () => {
+      const pet = await newPet(ANA);
+      ovenbird.getDevice.mockResolvedValue(
+        fakeDevice({ deviceId: 'dev-virtual', metadata: { virtual: true } }),
+      );
+
+      await expect(
+        service.link(ANA, pet.id, 'dev-virtual'),
+      ).resolves.toMatchObject({ deviceId: 'dev-virtual' });
+    });
+
+    it('metadata.virtual tiene que ser exactamente true (no "true" ni 1)', async () => {
+      const pet = await newPet(ANA);
+      for (const virtual of ['true', 1]) {
+        ovenbird.getDevice.mockResolvedValue(
+          fakeDevice({ deviceId: 'dev-x', metadata: { virtual } }),
+        );
+        await expectProblem(
+          service.link(ANA, pet.id, 'dev-x'),
+          404,
+          'DEVICE_NOT_FOUND',
+        );
+      }
     });
   });
 

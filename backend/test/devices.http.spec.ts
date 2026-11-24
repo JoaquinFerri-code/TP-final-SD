@@ -121,10 +121,17 @@ describe('Devices (HTTP)', () => {
       'Collar de Firulais',
     );
 
-    // El collar aparece en Ovenbird durante la vigencia del código.
-    ovenbird.listAllDevices.mockResolvedValue([
-      fakeDevice({ deviceId: 'dev-1', name: 'Unidad', createdAt: new Date() }),
-    ]);
+    // Un collar real (no virtual) aparece en Ovenbird durante la vigencia del código.
+    const unit = fakeDevice({
+      deviceId: 'dev-1',
+      name: 'Unidad',
+      createdAt: new Date(),
+      metadata: {},
+    });
+    ovenbird.listAllDevices.mockResolvedValue([unit]);
+    ovenbird.getDevice.mockImplementation(async (id: string) =>
+      id === unit.deviceId ? unit : fakeDevice({ deviceId: id }),
+    );
 
     const free = await http
       .get('/api/v1/devices')
@@ -223,7 +230,7 @@ describe('Devices (HTTP)', () => {
 
   it('PUT con un dispositivo que Ovenbird no conoce → 404 DEVICE_NOT_FOUND', async () => {
     const petId = await createPet(ana, 'Luna');
-    ovenbird.getStatus.mockRejectedValueOnce(
+    ovenbird.getDevice.mockRejectedValueOnce(
       translateOvenbirdError(
         Object.assign(new Error('x'), { name: 'OvenbirdNotFoundError' }),
       ),
@@ -237,6 +244,30 @@ describe('Devices (HTTP)', () => {
       404,
       'DEVICE_NOT_FOUND',
     );
+  });
+
+  it('PUT con un collar real que el usuario no emparejó → 404 DEVICE_NOT_FOUND', async () => {
+    // Ana tiene un código vigente; Beto no generó ninguno.
+    await http
+      .post('/api/v1/pairing-codes')
+      .set('Authorization', ana)
+      .send({})
+      .expect(201);
+    const betoPet = await createPet(beto, 'Rex');
+    ovenbird.getDevice.mockResolvedValueOnce(
+      fakeDevice({
+        deviceId: 'dev-de-ana',
+        createdAt: new Date(),
+        metadata: {},
+      }),
+    );
+
+    const res = await http
+      .put(`/api/v1/pets/${betoPet}/device`)
+      .set('Authorization', beto)
+      .send({ deviceId: 'dev-de-ana' });
+
+    expectProblem(res, 404, 'DEVICE_NOT_FOUND');
   });
 
   it('PUT sin deviceId o con caracteres no permitidos → 400 VALIDATION_ERROR', async () => {
