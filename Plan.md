@@ -317,7 +317,8 @@ Paso 0 (todos)
   - `ttlS` se limita a 1..3600 (default 900).
 - **Listo cuando:** pruebas Jest de los cuatro casos. Nunca aparece `clientSecret` en la respuesta.
 
-### B7 · Clasificador de calidad (función pura) · P2 · ⬜
+### B7 · Clasificador de calidad (función pura) · P2 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** B1 (solo necesita el proyecto y Jest).
 - **Leer antes:** `docs/API_Calidad_GPS.md` §8.
 - **Hacer:** en `backend/src/gps-quality/classifier.ts`, funciones **sin dependencias de NestJS ni del SDK**:
