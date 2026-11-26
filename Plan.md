@@ -361,7 +361,8 @@ Paso 0 (todos)
   - Layout base usable en celular y escritorio, con componentes de carga y de error reutilizables.
 - **Listo cuando:** `npm run dev` arranca y el cliente maneja un error de prueba mostrando el `title` y el `detail`.
 
-### F2 · Autenticación y capacidades · P3 · ⬜
+### F2 · Autenticación y capacidades · P3 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** F1 (y B2 para probar de verdad).
 - **Leer antes:** `docs/ESPECIFICACION...` §7 (Auth) y Parte III ("Todo Frontend").
 - **Hacer:**
