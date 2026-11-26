@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import Link from 'next/link';
+import { AppHeader } from '@/components/AppHeader';
+import { SessionProvider } from '@/components/SessionProvider';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -16,17 +17,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="es">
       <body>
-        <header className="app-header">
-          <div className="container app-header-inner">
-            <Link href="/" className="brand">
-              🐾 Mascotas
-            </Link>
-            <nav className="app-nav" aria-label="Principal">
-              <Link href="/diagnostico">Diagnóstico</Link>
-            </nav>
-          </div>
-        </header>
-        <main className="container app-main">{children}</main>
+        <SessionProvider>
+          <AppHeader />
+          <main className="container app-main">{children}</main>
+        </SessionProvider>
       </body>
     </html>
   );
