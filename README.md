@@ -96,7 +96,33 @@ Las pruebas no necesitan la base de datos ni Ovenbird: usan tablas en memoria (`
 
 ### Frontend
 
-_Pendiente._
+Next.js 14 (App Router) + TypeScript, puerto `3000`.
+
+1. Instalar las dependencias. `@ovenbird/react` tampoco está en npm: `package.json` lo trae desde la URL de descarga de Ovenbird.
+   ```bash
+   cd frontend
+   npm install
+   ```
+2. Copiar `frontend/.env.example` a `frontend/.env.local` y ajustarlo (ver [Variables de entorno](#variables-de-entorno)). Para trabajar **sin backend**, poner `NEXT_PUBLIC_USE_MOCKS=true`: las llamadas las responden datos de prueba en el navegador.
+3. Arrancar:
+   ```bash
+   npm run dev                   # desarrollo, http://localhost:3000
+   # o bien, para producción:
+   npm run build
+   npm run start
+   ```
+
+La página `http://localhost:3000/diagnostico` muestra contra qué backend trabaja el frontend y si usa datos de prueba. Tiene dos botones: "Consultar capacidades" llama a `GET /capabilities` y "Probar un error" llama a una ruta que no existe, para ver cómo se muestra un error RFC 9457 (`title` y `detail`). Sirve también en las pruebas cruzadas: para usar el backend de otro grupo alcanza con cambiar `NEXT_PUBLIC_API_URL`.
+
+**Pruebas:**
+
+```bash
+npm test                        # Jest: cliente de la API y datos de prueba
+npm run typecheck               # TypeScript sin compilar
+npm run lint                    # ESLint
+```
+
+Las pruebas no necesitan el backend: reemplazan `fetch` o usan los datos de prueba.
 
 ### Firmware
 
@@ -130,7 +156,15 @@ Los archivos `.env` no se suben a Git. Cada carpeta tiene su `.env.example`, sin
 
 Una variable vacía (`JWT_SECRET=`) cuenta como faltante. Para generar un `JWT_SECRET`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
-**`frontend/.env`**: _Pendiente._
+**`frontend/.env.local`**
+
+Estas variables llegan al navegador, así que **ninguna es secreta**. Nunca poner acá `OVENBIRD_CLIENT_SECRET`. Next las lee al arrancar o compilar: después de cambiarlas hay que reiniciar `npm run dev`.
+
+| Variable | Obligatoria | Para qué sirve | Ejemplo |
+|---|:---:|---|---|
+| `NEXT_PUBLIC_API_URL` | no (`http://localhost:3001/api/v1`) | URL del backend, con `/api/v1`. Cambiándola se usa el backend de otro grupo. | `http://localhost:3001/api/v1` |
+| `NEXT_PUBLIC_OVENBIRD_URL` | no | URL de Ovenbird Cloud para `@ovenbird/react` (mapa y estado). | `https://iotplatform.ovenbirdconsulting.com.ar` |
+| `NEXT_PUBLIC_USE_MOCKS` | no (`false`) | `true` = datos de prueba en el navegador, sin backend. | `false` |
 
 ## Decisiones de diseño
 
@@ -146,11 +180,18 @@ El registro completo, con fechas, está en la sección "Decisiones tomadas" de [
 - **El `deviceId` solo acepta letras, números, `-` y `_`.** El SDK lo pega en la URL de Ovenbird sin codificarlo. Con un `../` se podría llegar a otra ruta de Ovenbird con nuestras credenciales.
 - **Recorrido del GPS desde el historial de Ovenbird.** Para `/gps-track` se usa la "opción A": el historial de Ovenbird, sin una tabla de lecturas propia.
 
+Y estas, del frontend:
+
+- **Next.js 14, no la última versión.** `@ovenbird/react` 1.0.0 solo admite React 18, y el App Router de Next 15 y 16 exige React 19. Se usa 14.2.35, el último parche de la rama 14. `npm audit` marca problemas de Next 14 que solo se corrigieron en Next 16. La mayoría afecta funciones que este frontend no usa: optimización de imágenes, Server Actions, middleware y rewrites. Hay que revisarlo antes de desplegar (paso I2).
+- **Un solo cliente de la API (`src/lib/api.ts`).** Todas las pantallas llaman al backend por ahí. Agrega el token, arma la URL con `NEXT_PUBLIC_API_URL` y convierte cualquier falla en un `ApiError` con `title`, `detail`, `code` y `errors`. También tolera backends de otros grupos que no respeten del todo el formato RFC 9457. Si un pedido con token recibe `401`, cierra la sesión.
+- **Datos de prueba con la misma ruta de código.** Con `NEXT_PUBLIC_USE_MOCKS=true`, el cliente le pide la respuesta a `src/lib/mocks` en vez de a `fetch`, y recibe un `Response` de verdad. Así los errores y los `204` pasan por el mismo código que con el backend real. Los datos de prueba se cargan con un `import()` dinámico y no entran al bundle si no se usan.
+
 ## Justificación de los requisitos no funcionales
 
-Solo lo que ya está resuelto en el backend. El frontend, el firmware y la variante de calidad de GPS están pendientes.
+Solo lo que ya está resuelto. Del frontend, por ahora solo está el esqueleto. El firmware y la variante de calidad de GPS están pendientes.
 
-- **Interoperabilidad.** El backend respeta el contrato común de los 8 grupos, así cualquier frontend puede usarlo cambiando solo la URL: prefijo `/api/v1`, JSON en inglés y `camelCase`, IDs como texto, fechas ISO 8601 en UTC, paginación `{ data, meta }` y `GET /capabilities`. Swagger documenta cada ruta, con sus códigos de error.
+- **Interoperabilidad.** El backend respeta el contrato común de los 8 grupos, así cualquier frontend puede usarlo cambiando solo la URL: prefijo `/api/v1`, JSON en inglés y `camelCase`, IDs como texto, fechas ISO 8601 en UTC, paginación `{ data, meta }` y `GET /capabilities`. Swagger documenta cada ruta, con sus códigos de error. Del otro lado, el frontend toma la URL del backend de una sola variable (`NEXT_PUBLIC_API_URL`). Si otro backend no devuelve RFC 9457, el frontend igual muestra un error legible.
+- **Usabilidad en celular y escritorio.** El diseño base arranca por el celular y se amplía en pantallas grandes. Los botones miden al menos 44 px de alto. Hay modo oscuro automático. La carga y los errores se muestran con dos componentes reutilizables (`Loading` y `ErrorMessage`), así todas las pantallas los muestran igual.
 - **Errores uniformes (RFC 9457).** Todas las respuestas de error son `application/problem+json` con `{ type, title, status, detail, code }`. Un filtro global se encarga de esto, así no depende de cada ruta. Los errores de validación salen como `400 VALIDATION_ERROR` con la lista de campos. Un error inesperado sale como `500 INTERNAL_ERROR` sin detalles internos: el detalle va solo al log. Los errores de Ovenbird se traducen (`404`, `422`, `429`, `502`) sin copiar sus mensajes.
 - **Aislamiento entre usuarios.** Un recurso de otro usuario responde `404`, nunca `403`, así no se revela que existe. El filtro por dueño va en la misma consulta a la base. Lo mismo vale para los collares: un usuario no ve ni puede vincular los que no emparejó, ni pedir un token de mapa para collares que no están en sus mascotas.
 - **Manejo de secretos.** Las credenciales viven solo en archivos `.env`, que Git ignora; los `.env.example` no tienen valores reales. El `clientSecret` de Ovenbird solo lo usa el backend; el frontend recibe para el mapa un token de corta duración (15 minutos por defecto, máximo 1 hora) limitado a los collares del usuario. Las contraseñas se guardan con `bcrypt` y nunca salen en una respuesta. Los logs no incluyen contraseñas, tokens ni secretos.
