@@ -14,7 +14,7 @@ Cada paso es **autocontenido**: una persona o una IA puede hacerlo leyendo solo 
    - La reserva se sube enseguida: al pasar un paso a 🔄, hacer commit y push solo de ese cambio antes de empezar a trabajar.
    - Un paso en 🔄 con el nombre de otra persona no se toca sin preguntarle.
    - Si dejás un paso a medias, volvelo a ⬜ (o dejalo en 🔄 con una nota de qué falta) y subilo.
-   - Orden sugerido para elegir el próximo paso: B1, B2, B3, B4, B5, B6, F1, F2, F3, F4, F5, B7, B8, F6, B9, I1, I2.
+   - Orden a seguir para elegir el próximo paso: B1, B2, B3, B4, B5, B6, F1, F2, F3, F4, F5, B7, B8, F6, B9, I1, I2.
 3. En una sesión nueva de Claude Code (o después de `/clear`), escribí:
    > Leé `CLAUDE.md` y `PLAN.md`. Hacé el **paso X** y nada más. Al terminar, marcalo como ✅ en `PLAN.md` y anotá en "Decisiones tomadas" lo que hayas decidido.
 4. Se trabaja directo en main, con un commit de reserva y uno de trabajo por paso.
@@ -334,6 +334,7 @@ Paso 0 (todos)
 - **Hacer:**
   - `GET /pets/{petId}/gps-quality`: última `location` de `getStatus`; `lastFixAt` = `ts` de ese DP; `filteredCount` = descartados del historial desde el inicio del día en hora argentina (`filteredSince`, expresado en UTC). Casos especiales del §5.1.
   - `GET /pets/{petId}/gps-track?from&to&includeFiltered`: defaults (últimas 24 h), validación (`to > from`, rango ≤ 7 días → `400 VALIDATION_ERROR`), historial por partes (sección 2.3), `classifyTrack`, resumen (`summary`). Con `includeFiltered=false` solo devuelve los válidos, pero el resumen cuenta todos.
+  - En /gps-track, los puntos sin lat/lon (decisión 4 del B7) no se incluyen en points, ni siquiera con includeFiltered=true, pero sí se cuentan en summary.totalPoints y en filteredByReason.NO_FIX.
   - Ambas: `findOwnedPetOrThrow`; mascota sin collar → `409 PET_HAS_NO_DEVICE`.
   - Swagger: tag `gps-quality` y extensión `x-variant: gps-quality` en cada ruta.
 - **Listo cuando:** pruebas Jest del servicio con el mock (respuesta normal, sin lecturas, sin fix, sin HDOP, rango inválido) y prueba manual con el dispositivo virtual.
@@ -372,7 +373,8 @@ Paso 0 (todos)
   - Al iniciar sesión, pedir `GET /capabilities` y guardar `variants`. Si responde `404`, usar `variants = []`. Hook `useHasVariant('gps-quality')`.
 - **Listo cuando:** se puede registrar, entrar, ver "Mis mascotas" vacío y salir.
 
-### F3 · Mascotas · P3 · ⬜
+### F3 · Mascotas · P3 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** F2 (y B3).
 - **Leer antes:** `docs/ESPECIFICACION...` §6 (`Pet`) y §7 (Mascotas).
 - **Hacer:** listado paginado, alta, edición y baja (con confirmación propia, no `window.confirm`). Estados de carga, vacío y error.
