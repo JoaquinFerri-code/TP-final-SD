@@ -48,12 +48,4 @@ describe('datos de prueba de autenticación', () => {
     setAccessToken('cualquiera');
     await expect(api.get('/pets')).rejects.toMatchObject({ status: 401 });
   });
-
-  it('/pets con sesión → página vacía', async () => {
-    setAccessToken((await loginRequest(DEMO_USER)).accessToken);
-    await expect(api.get('/pets', { query: { page: 1, limit: 20 } })).resolves.toEqual({
-      data: [],
-      meta: { page: 1, limit: 20, total: 0 },
-    });
-  });
 });

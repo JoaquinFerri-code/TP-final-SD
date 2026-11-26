@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppHeader } from '@/components/AppHeader';
 import { SessionProvider, useHasVariant } from '@/components/SessionProvider';
 import { DEMO_USER, resetMockUsers } from '@/lib/mocks/auth';
+import { resetMockPets } from '@/lib/mocks/pets';
 import { clearSession, getAccessToken, setAccessToken } from '@/lib/session';
 import { LoginForm } from './login/LoginForm';
 import PetsPage from './mascotas/page';
@@ -44,6 +45,7 @@ function type(label: string | RegExp, value: string) {
 beforeEach(() => {
   process.env.NEXT_PUBLIC_USE_MOCKS = 'true';
   resetMockUsers();
+  resetMockPets();
   clearSession();
   jest.clearAllMocks();
   pathname = '/';
@@ -136,7 +138,7 @@ it('cerrar la sesión en otra pestaña la cierra también acá', async () => {
   setAccessToken(accessToken);
   pathname = '/mascotas';
   renderApp(<PetsPage />);
-  expect(await screen.findByText('Todavía no cargaste ninguna mascota.', {}, WAIT)).toBeTruthy();
+  expect(await screen.findByText('Firulais', {}, WAIT)).toBeTruthy(); // mascota del usuario demo
 
   // Otra pestaña borró el token: el navegador avisa con un evento "storage".
   act(() => {

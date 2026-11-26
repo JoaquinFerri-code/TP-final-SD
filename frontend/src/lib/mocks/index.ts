@@ -9,7 +9,7 @@
  * Los pasos siguientes agregan sus rutas en `handlers` con la forma exacta de los
  * ejemplos de `docs/ESPECIFICACION...` y `docs/API_Calidad_GPS.md`.
  */
-import { handlers, type MockRequest } from './handlers';
+import { handlers, matchPath } from './handlers';
 import { problem } from './responses';
 
 /** Demora artificial, para ver los estados de carga. */
@@ -44,17 +44,18 @@ export async function mockFetch(relative: string, init: RequestInit = {}): Promi
     }
   }
 
-  const request: MockRequest = {
-    method,
-    path: url.pathname,
-    query: url.searchParams,
-    body,
-    token: auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : null,
-  };
-
-  const handler = handlers.find((h) => h.method === method && h.path === request.path);
-  if (!handler) {
-    return problem(404, 'NOT_FOUND', 'No encontrado', `No existe la ruta ${method} ${request.path}.`);
+  for (const handler of handlers) {
+    if (handler.method !== method) continue;
+    const params = matchPath(handler.path, url.pathname);
+    if (!params) continue;
+    return handler.handle({
+      method,
+      path: url.pathname,
+      params,
+      query: url.searchParams,
+      body,
+      token: auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : null,
+    });
   }
-  return handler.handle(request);
+  return problem(404, 'NOT_FOUND', 'No encontrado', `No existe la ruta ${method} ${url.pathname}.`);
 }

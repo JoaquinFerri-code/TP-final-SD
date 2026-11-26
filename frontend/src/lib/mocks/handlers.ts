@@ -1,14 +1,19 @@
 /**
  * Rutas que responden los datos de prueba. Cada paso del frontend (F2 a F6)
  * agrega las suyas, con la forma exacta del backend.
+ *
+ * `path` acepta parámetros con `:nombre` (`/pets/:petId`); llegan en `req.params`.
  */
 import * as auth from './auth';
+import * as pets from './pets';
 import { json } from './responses';
 
 export type MockRequest = {
   method: string;
   /** Sin el prefijo `/api/v1` ni la query: `/pets`. */
   path: string;
+  /** Parámetros de la ruta (`/pets/:petId` → `{ petId }`), ya decodificados. */
+  params: Record<string, string>;
   query: URLSearchParams;
   body: unknown;
   /** accessToken recibido en `Authorization`, o `null`. */
@@ -30,15 +35,33 @@ export const handlers: MockHandler[] = [
   { method: 'POST', path: '/auth/register', handle: auth.register },
   { method: 'POST', path: '/auth/login', handle: auth.login },
   { method: 'GET', path: '/auth/me', handle: auth.me },
-  {
-    // Provisorio hasta F3 (alta y edición de mascotas): siempre vacío.
-    method: 'GET',
-    path: '/pets',
-    handle: (req) => {
-      if (!auth.userFromToken(req.token)) return auth.unauthorized();
-      const page = Number(req.query.get('page') ?? 1) || 1;
-      const limit = Number(req.query.get('limit') ?? 20) || 20;
-      return json(200, { data: [], meta: { page, limit, total: 0 } });
-    },
-  },
+  { method: 'GET', path: '/pets', handle: pets.list },
+  { method: 'POST', path: '/pets', handle: pets.create },
+  { method: 'GET', path: '/pets/:petId', handle: pets.get },
+  { method: 'PATCH', path: '/pets/:petId', handle: pets.update },
+  { method: 'DELETE', path: '/pets/:petId', handle: pets.remove },
 ];
+
+/**
+ * Compara una ruta con un patrón (`/pets/:petId`). Devuelve los parámetros
+ * decodificados, o `null` si no coincide.
+ */
+export function matchPath(pattern: string, path: string): Record<string, string> | null {
+  const expected = pattern.split('/');
+  const actual = path.split('/');
+  if (expected.length !== actual.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < expected.length; i++) {
+    if (expected[i].startsWith(':')) {
+      if (!actual[i]) return null;
+      try {
+        params[expected[i].slice(1)] = decodeURIComponent(actual[i]);
+      } catch {
+        return null;
+      }
+    } else if (expected[i] !== actual[i]) {
+      return null;
+    }
+  }
+  return params;
+}
