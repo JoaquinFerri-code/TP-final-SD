@@ -17,7 +17,7 @@ Cada paso es **autocontenido**: una persona o una IA puede hacerlo leyendo solo 
    - Orden sugerido para elegir el próximo paso: B1, B2, B3, B4, B5, B6, F1, F2, F3, F4, F5, B7, B8, F6, B9, I1, I2.
 3. En una sesión nueva de Claude Code (o después de `/clear`), escribí:
    > Leé `CLAUDE.md` y `PLAN.md`. Hacé el **paso X** y nada más. Al terminar, marcalo como ✅ en `PLAN.md` y anotá en "Decisiones tomadas" lo que hayas decidido.
-4. Trabajá cada paso en su propia rama (`paso-B3-pets`) y uní con un pull request a `main`.
+4. Se trabaja directo en main, con un commit de reserva y uno de trabajo por paso.
 5. Si un paso contradice los documentos de `docs/`, **mandan los documentos**: anotalo y avisá al grupo.
 6. Al terminar un paso, actualizar en `README.md` las secciones afectadas (cómo ejecutar, variables, decisiones de diseño, requisitos no funcionales).
 
