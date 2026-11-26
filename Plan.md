@@ -348,7 +348,8 @@ Paso 0 (todos)
 
 > Hasta que el backend esté listo, el frontend usa **datos de prueba** con la forma exacta de los ejemplos de `docs/ESPECIFICACION...` y `docs/API_Calidad_GPS.md`.
 
-### F1 · Esqueleto Next.js · P3 · ⬜
+### F1 · Esqueleto Next.js · P3 · 🔄
+- **Responsable:** Joaquin Ferri
 - **Depende de:** Paso 0.
 - **Leer antes:** sección 1 y 3 de este plan, `docs/ESPECIFICACION...` §5.
 - **Hacer:**
