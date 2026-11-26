@@ -10,6 +10,7 @@ import {
   Min,
   validateSync,
 } from 'class-validator';
+import { DEFAULT_GPS_SETTINGS } from '../gps-quality/classifier';
 
 /**
  * Variables de entorno del backend. Si falta una obligatoria o tiene un valor
@@ -50,12 +51,12 @@ export class EnvironmentVariables {
   @Type(() => Number)
   @IsNumber()
   @IsPositive()
-  GPS_MAX_HDOP: number = 5;
+  GPS_MAX_HDOP: number = DEFAULT_GPS_SETTINGS.maxHdop;
 
   @Type(() => Number)
   @IsNumber()
   @IsPositive()
-  GPS_MAX_SPEED_KMH: number = 60;
+  GPS_MAX_SPEED_KMH: number = DEFAULT_GPS_SETTINGS.maxSpeedKmh;
 }
 
 /** Función `validate` de `ConfigModule.forRoot`. Lanza un error legible si algo falta. */
