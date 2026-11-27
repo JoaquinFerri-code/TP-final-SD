@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ovenbird/react": "https://iotplatform.ovenbirdconsulting.com.ar/descargas/ovenbird-react-1.0.0.tgz",
+    "leaflet": "1.9.4",
     "next": "14.2.35",
     "react": "^18",
     "react-dom": "^18"
@@ -20,6 +21,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/jest": "^29.5.14",
+    "@types/leaflet": "^1.9.15",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",

@@ -8,20 +8,28 @@
  *   lista o tocando su punto) el mapa la centra y se ve su ficha de estado en vivo.
  * - Con `NEXT_PUBLIC_USE_MOCKS=true` el mapa no puede funcionar (habla directo con
  *   Ovenbird): se muestra un aviso en su lugar.
+ * - Si el backend anuncia la variante `gps-quality` (F6): indicador de precisión, círculo
+ *   de radio `accuracyM` sobre el punto y enlace al recorrido. Si no, la pantalla queda
+ *   como en F5 y no se llama a ninguna ruta de la variante.
  */
-import { DeviceMap, OvenbirdProvider } from '@ovenbird/react';
+import { DeviceMap, type MapZone, OvenbirdProvider } from '@ovenbird/react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Loading } from '@/components/Loading';
+import { useHasVariant } from '@/components/SessionProvider';
 import { getConfig } from '@/lib/config';
+import { GPS_VARIANT } from '@/lib/gpsQuality';
 import { embedTokenSource, listPetsWithDevice, requestEmbedToken } from '@/lib/map';
 import { toApiError } from '@/lib/problem';
 import type { EmbedToken, Pet } from '@/lib/types';
-import { LiveStatus } from './LiveStatus';
+import { GpsQualityOnly, PetLive, type ZoneUpdate } from './PetLive';
 
 /** Alto del mapa en píxeles (entra en un celular sin tapar la ficha). */
 const MAP_HEIGHT = 380;
+
+/** Sin círculo. Siempre el mismo array: uno nuevo haría que el SDK rearme el mapa. */
+const NO_ZONES: MapZone[] = [];
 
 type State =
   | { kind: 'loading' }
@@ -58,16 +66,27 @@ function MockNotice() {
 }
 
 function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks: boolean }) {
+  const gps = useHasVariant(GPS_VARIANT);
   const [selectedId, setSelectedId] = useState(pets[0].id);
   const selected = pets.find((p) => p.id === selectedId) ?? pets[0];
+  const [zone, setZone] = useState<MapZone | null>(null);
+  const zones = useMemo(() => (zone ? [zone] : NO_ZONES), [zone]);
+  const onZone = useCallback<ZoneUpdate>((update) => setZone(update), []);
+  const petRef = { petId: selected.id, deviceId: selected.deviceId as string, petName: selected.name };
   const deviceIds = useMemo(() => pets.map((p) => p.deviceId as string), [pets]);
   // Estable: si cambiara, el SDK crearía otro cliente y volvería a armar el mapa.
   const getToken = useMemo(() => embedTokenSource(token), [token]);
   const { ovenbirdUrl } = getConfig();
 
+  function select(petId: string) {
+    if (petId === selected.id) return;
+    setSelectedId(petId);
+    setZone(null); // el círculo era del collar anterior
+  }
+
   function selectByDevice(deviceId: string) {
     const pet = pets.find((p) => p.deviceId === deviceId);
-    if (pet) setSelectedId(pet.id);
+    if (pet) select(pet.id);
   }
 
   return (
@@ -81,17 +100,27 @@ function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks
                 type="button"
                 className={pet.id === selected.id ? 'map-pet map-pet-selected' : 'map-pet'}
                 aria-pressed={pet.id === selected.id}
-                onClick={() => setSelectedId(pet.id)}
+                onClick={() => select(pet.id)}
               >
                 {pet.name}
               </button>
             </li>
           ))}
         </ul>
+        {gps && (
+          <p className="map-track-link">
+            <Link href={`/mascotas/${encodeURIComponent(selected.id)}/recorrido`}>
+              Ver el recorrido de {selected.name}
+            </Link>
+          </p>
+        )}
       </div>
       <div className="map-main">
         {mocks ? (
-          <MockNotice />
+          <>
+            <MockNotice />
+            {gps && <GpsQualityOnly key={selected.id} pet={petRef} />}
+          </>
         ) : (
           <OvenbirdProvider baseUrl={ovenbirdUrl} getToken={getToken}>
             <DeviceMap
@@ -99,8 +128,9 @@ function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks
               followDeviceId={selected.deviceId as string}
               height={MAP_HEIGHT}
               onMarkerClick={selectByDevice}
+              zones={gps ? zones : undefined}
             />
-            <LiveStatus key={selected.id} deviceId={selected.deviceId as string} petName={selected.name} />
+            <PetLive key={selected.id} pet={petRef} gps={gps} onZone={onZone} />
           </OvenbirdProvider>
         )}
       </div>

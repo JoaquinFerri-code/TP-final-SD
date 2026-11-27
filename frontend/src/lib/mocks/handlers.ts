@@ -6,6 +6,7 @@
  */
 import * as auth from './auth';
 import * as devices from './devices';
+import * as gpsQuality from './gpsQuality';
 import * as pets from './pets';
 import { json } from './responses';
 
@@ -46,6 +47,8 @@ export const handlers: MockHandler[] = [
   { method: 'PUT', path: '/pets/:petId/device', handle: devices.link },
   { method: 'DELETE', path: '/pets/:petId/device', handle: devices.unlink },
   { method: 'POST', path: '/embed-token', handle: devices.embedToken },
+  { method: 'GET', path: '/pets/:petId/gps-quality', handle: gpsQuality.quality },
+  { method: 'GET', path: '/pets/:petId/gps-track', handle: gpsQuality.track },
 ];
 
 /**

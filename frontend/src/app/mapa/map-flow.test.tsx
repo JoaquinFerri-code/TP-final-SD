@@ -15,7 +15,13 @@ import { resetMockPets } from '@/lib/mocks/pets';
 import { clearSession, setAccessToken } from '@/lib/session';
 import MapPage from './page';
 
-type MapProps = { deviceIds: string[]; followDeviceId?: string; onMarkerClick?: (id: string) => void };
+type Zone = { id: string; center: [number, number]; radiusM: number; label?: string };
+type MapProps = {
+  deviceIds: string[];
+  followDeviceId?: string;
+  onMarkerClick?: (id: string) => void;
+  zones?: Zone[];
+};
 type ProviderProps = { baseUrl: string; getToken: () => Promise<string>; children: unknown };
 
 const mockMapProps = jest.fn<void, [MapProps]>();
@@ -127,6 +133,8 @@ it('con datos de prueba: lista las mascotas con collar y muestra un aviso en lug
   const pets = screen.getByRole('list', { name: 'Mascotas con collar' });
   expect(within(pets).getByRole('button', { name: 'Firulais' })).toBeTruthy();
   expect(within(pets).queryByRole('button', { name: 'Michi' })).toBeNull(); // sin collar
+  // La variante no necesita Ovenbird: el indicador de precisión se ve igual.
+  expect(await screen.findByRole('heading', { name: 'Precisión del GPS' }, WAIT)).toBeTruthy();
   expect(mockProviderProps).not.toHaveBeenCalled();
   expect(mockUseDeviceStatus).not.toHaveBeenCalled();
 });
@@ -240,3 +248,145 @@ it('error del backend al pedir el token: se muestra con "Reintentar" y se recupe
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   await waitFor(() => expect(screen.getByTestId('device-map')).toBeTruthy(), WAIT);
 });
+
+// --- F6 · Calidad de GPS --------------------------------------------------------
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+function gpsQualityBody(overrides: Record<string, unknown> = {}) {
+  return {
+    petId: 'pet_demo_2',
+    deviceId: MOCK_VIRTUAL_DEVICE_ID,
+    accuracy: 'HIGH',
+    accuracyM: 3,
+    hdop: 1.2,
+    fix: '3d',
+    lastFixAt: minutesAgo(1),
+    filteredCount: 3,
+    filteredSince: '2026-11-27T03:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function gpsCalls(): string[] {
+  return (global.fetch as jest.Mock).mock.calls.map(([url]) => String(url)).filter((url) => /\/gps-/.test(url));
+}
+
+const liveAtHome = () =>
+  liveStatus({ collar_online: true, location: { fix: '3d', lat: -38.0055, lon: -57.5426, hdop: 1.2 } });
+
+it('gps-quality: indicador junto al mapa y círculo de radio accuracyM, que no rearma el mapa en cada refresco de 30 s', async () => {
+  jest.useFakeTimers({ advanceTimers: true });
+  try {
+    await loginAsDemo();
+    await act(async () => {
+      await linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID); // Firulais
+      await createPairingCode();
+      await linkDevice('pet_demo_1', 'mock-collar-1'); // Michi
+    });
+    mockUseDeviceStatus.mockImplementation(liveAtHome);
+    useBackendThroughFetch((path) => (path.endsWith('/gps-quality') ? jsonResponse(200, gpsQualityBody()) : undefined));
+    renderMap();
+
+    const box = (await screen.findByRole('heading', { name: 'Precisión del GPS' }, WAIT)).closest('section')!;
+    const indicator = within(box as HTMLElement);
+    expect(box.className).toContain('gps-high'); // verde
+    expect(indicator.getByText('Precisión alta')).toBeTruthy();
+    expect(indicator.getByText('±3 m · hace 1 min')).toBeTruthy();
+    expect(indicator.getByText('3 lecturas descartadas hoy')).toBeTruthy();
+    expect(gpsCalls()).toEqual([`${API}/pets/pet_demo_2/gps-quality`]);
+
+    await waitFor(() => expect(lastMapProps().zones).toHaveLength(1), WAIT);
+    const circle = lastMapProps().zones!;
+    expect(circle[0]).toMatchObject({ center: [-38.0055, -57.5426], radiusM: 3, label: 'Precisión ±3 m' });
+
+    // Refresco de 30 s con la misma lectura: se pide otra vez, pero el círculo es el mismo array.
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    await waitFor(() => expect(gpsCalls()).toHaveLength(2), WAIT);
+    expect(lastMapProps().zones).toBe(circle);
+    const distinctZones = new Set(mockMapProps.mock.calls.map(([props]) => props.zones));
+    expect(distinctZones.size).toBe(2); // sin círculo → con círculo, y nada más
+
+    // Otra mascota: el círculo del collar anterior se borra enseguida.
+    fireEvent.click(screen.getByRole('button', { name: 'Michi' }));
+    expect(
+      mockMapProps.mock.calls.some(([props]) => props.followDeviceId === 'mock-collar-1' && props.zones?.length === 0),
+    ).toBe(true);
+    await waitFor(() => expect(gpsCalls()).toContain(`${API}/pets/pet_demo_1/gps-quality`), WAIT);
+    await waitFor(() => expect(lastMapProps().zones?.[0]?.id).toBe('accuracy-mock-collar-1'), WAIT);
+    expect(screen.getByRole('link', { name: 'Ver el recorrido de Michi' }).getAttribute('href')).toBe(
+      '/mascotas/pet_demo_1/recorrido',
+    );
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('gps-quality: lastFixAt de 2024 (collar simulado) se muestra como posición vieja; UNKNOWN sin círculo', async () => {
+  await loginAsDemo();
+  await act(() => linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID));
+  mockUseDeviceStatus.mockImplementation(liveAtHome);
+  let body = gpsQualityBody({ lastFixAt: '2024-11-10T05:20:00.000Z', hdop: 0.9, accuracyM: 2.3 });
+  useBackendThroughFetch((path) => (path.endsWith('/gps-quality') ? jsonResponse(200, body) : undefined));
+  const { unmount } = renderMap();
+
+  expect(await screen.findByText(/^±2,3 m · el \d\d\/11\/2024$/, {}, WAIT)).toBeTruthy();
+  expect(screen.getByText(/^Posición vieja: la última lectura es el \d\d\/11\/2024\./)).toBeTruthy();
+  unmount();
+
+  body = gpsQualityBody({ accuracy: 'UNKNOWN', accuracyM: null, hdop: null });
+  mockMapProps.mockClear();
+  renderMap();
+  expect(await screen.findByText('El collar no informa el HDOP · hace 1 min', {}, WAIT)).toBeTruthy();
+  expect(screen.getByText('Precisión desconocida')).toBeTruthy();
+  expect(mockMapProps.mock.calls.every(([props]) => props.zones?.length === 0)).toBe(true);
+});
+
+it('gps-quality: un error se muestra sin romper la ficha en vivo', async () => {
+  await loginAsDemo();
+  await act(() => linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID));
+  mockUseDeviceStatus.mockImplementation(liveAtHome);
+  useBackendThroughFetch((path) =>
+    path.endsWith('/gps-quality')
+      ? new Response(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Ovenbird no disponible',
+            status: 502,
+            detail: 'Probá más tarde',
+            code: 'OVENBIRD_UNAVAILABLE',
+          }),
+          { status: 502, headers: { 'Content-Type': 'application/problem+json' } },
+        )
+      : undefined,
+  );
+  renderMap();
+  expect(await screen.findByText('Ovenbird no disponible', {}, WAIT)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Estado de Firulais' })).toBeTruthy();
+  expect(lastMapProps().zones).toEqual([]);
+});
+
+it.each([
+  ['sin gps-quality en variants', () => jsonResponse(200, { apiVersion: '1', variants: [] })],
+  ['/capabilities con 404', () => jsonResponse(404, { title: 'No encontrado', status: 404 })],
+])(
+  'backend de otro grupo (%s): ni indicador, ni círculo, ni recorrido, y no se llama a la variante',
+  async (_name, capabilities) => {
+    await loginAsDemo();
+    await act(() => linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID));
+    mockUseDeviceStatus.mockImplementation(liveAtHome);
+    useBackendThroughFetch((path) => (path === '/capabilities' ? capabilities() : undefined));
+    renderMap();
+
+    expect(await screen.findByRole('heading', { name: 'Estado de Firulais' }, WAIT)).toBeTruthy();
+    expect(screen.getByText('El collar y la unidad están conectados.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Precisión del GPS' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /recorrido/i })).toBeNull();
+    expect(mockMapProps.mock.calls.every(([props]) => props.zones === undefined)).toBe(true);
+    expect(gpsCalls()).toEqual([]);
+  },
+);

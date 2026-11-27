@@ -3,6 +3,7 @@
 /**
  * "Mis mascotas" (protegida): listado paginado, acceso al alta y a la edición,
  * y baja con un diálogo de confirmación propio. Estados de carga, vacío y error.
+ * Con la variante gps-quality (F6), las mascotas con collar tienen "Recorrido".
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -10,7 +11,9 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Loading } from '@/components/Loading';
 import { RequireAuth } from '@/components/RequireAuth';
+import { useHasVariant } from '@/components/SessionProvider';
 import type { Page } from '@/lib/api';
+import { GPS_VARIANT } from '@/lib/gpsQuality';
 import { deletePet, formatBirthDate, listPets, safePhotoUrl, speciesLabel, totalPages } from '@/lib/pets';
 import { toApiError } from '@/lib/problem';
 import type { Pet } from '@/lib/types';
@@ -48,7 +51,7 @@ function PetAvatar({ pet }: { pet: Pet }) {
   );
 }
 
-function PetItem({ pet, onDelete }: { pet: Pet; onDelete: (pet: Pet) => void }) {
+function PetItem({ pet, gps, onDelete }: { pet: Pet; gps: boolean; onDelete: (pet: Pet) => void }) {
   const details = [speciesLabel(pet.species), pet.breed].filter(Boolean).join(' · ');
   const birth = formatBirthDate(pet.birthDate);
   return (
@@ -68,6 +71,15 @@ function PetItem({ pet, onDelete }: { pet: Pet; onDelete: (pet: Pet) => void }) 
         >
           Collar
         </Link>
+        {gps && pet.deviceId && (
+          <Link
+            href={`/mascotas/${encodeURIComponent(pet.id)}/recorrido`}
+            className="button button-secondary"
+            aria-label={`Recorrido de ${pet.name}`}
+          >
+            Recorrido
+          </Link>
+        )}
         <Link
           href={`/mascotas/${encodeURIComponent(pet.id)}/editar`}
           className="button button-secondary"
@@ -89,6 +101,7 @@ function PetItem({ pet, onDelete }: { pet: Pet; onDelete: (pet: Pet) => void }) 
 }
 
 function PetsContent() {
+  const gps = useHasVariant(GPS_VARIANT);
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -178,7 +191,7 @@ function PetsContent() {
         <>
           <ul className="pet-list">
             {state.result.data.map((pet) => (
-              <PetItem key={pet.id} pet={pet} onDelete={askDelete} />
+              <PetItem key={pet.id} pet={pet} gps={gps} onDelete={askDelete} />
             ))}
           </ul>
           {pages > 1 && (

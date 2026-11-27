@@ -61,3 +61,55 @@ export type PairingCode = {
   code: string;
   expiresAt: string;
 };
+
+// --- Variante gps-quality (docs/API_Calidad_GPS.md §5) ----------------------
+
+/** Nivel de calidad de una lectura (§8.2). */
+export type GpsAccuracy = 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN' | 'NONE';
+
+/** Motivo por el que el backend descartó una lectura (§8.3). */
+export type GpsFilterReason = 'NO_FIX' | 'LOW_QUALITY' | 'JUMP';
+
+/** Respuesta de `GET /pets/{petId}/gps-quality` (§5.1). */
+export type GpsQuality = {
+  petId: string;
+  deviceId: string;
+  accuracy: GpsAccuracy;
+  /** Precisión estimada en metros (`hdop × 2.5`), o `null`. */
+  accuracyM: number | null;
+  hdop: number | null;
+  fix: 'none' | '2d' | '3d';
+  /** Hora del fix de la última lectura, o `null` si no llegó ninguna. Puede ser muy vieja. */
+  lastFixAt: string | null;
+  /** Lecturas descartadas desde `filteredSince`. */
+  filteredCount: number;
+  /** Inicio del día en hora argentina, en UTC. */
+  filteredSince: string;
+};
+
+/** Punto de `GET /pets/{petId}/gps-track` (§5.2). */
+export type GpsTrackPoint = {
+  lat: number;
+  lon: number;
+  ts: string;
+  hdop: number | null;
+  fix: 'none' | '2d' | '3d';
+  accuracyM: number | null;
+  accuracy: GpsAccuracy;
+  filtered: boolean;
+  /** Solo si `filtered` es `true`. */
+  reason?: GpsFilterReason;
+};
+
+/** Respuesta de `GET /pets/{petId}/gps-track` (§5.2). */
+export type GpsTrack = {
+  petId: string;
+  from: string;
+  to: string;
+  summary: {
+    totalPoints: number;
+    validPoints: number;
+    filteredByReason: Record<GpsFilterReason, number>;
+  };
+  points: GpsTrackPoint[];
+};
