@@ -11,10 +11,18 @@ export const SYNC_OVERLAP_MS = 5 * 60 * 1000;
 export const MIN_SYNC_INTERVAL_MS = 15 * 1000;
 /** Máximo de collares en memoria; se descarta el usado hace más tiempo. */
 export const MAX_CACHED_DEVICES = 50;
+/**
+ * Un collar que no se consulta en este tiempo se descarta (por ejemplo, se cerró el
+ * mapa o se desvinculó). La pantalla refresca cada 30 s, así que mientras esté
+ * abierta nunca llega a vencer.
+ */
+export const IDLE_TTL_MS = 15 * 60 * 1000;
 
 interface Entry {
   /** Primer instante guardado (inicio del día menos el contexto). */
   from: number;
+  /** Última consulta (el `now` que la pidió). */
+  lastUsedAt: number;
   /** Puntos de `location` en `[from, syncedUntil]`, ordenados por `ts` y sin repetidos. */
   points: HistoryPoint[];
   /** Hasta dónde se pidió el historial (`null`: todavía nada). */
@@ -35,12 +43,21 @@ interface Entry {
  *
  * Se guardan los puntos **crudos**, no la clasificación: así un cambio de umbrales
  * se aplica enseguida sin volver a pedir nada.
+ *
+ * **No crece sin límite:** guarda solo el día en curso (nada anterior a `from`), y
+ * en cada consulta descarta las entradas de días anteriores y las de collares que
+ * no se consultan hace más de 15 min; además, como mucho 50 collares.
  */
 @Injectable()
 export class DayLocationCache {
   private readonly entries = new Map<string, Entry>();
 
   constructor(private readonly ovenbird: OvenbirdGateway) {}
+
+  /** Collares guardados en este momento. */
+  get size(): number {
+    return this.entries.size;
+  }
 
   /**
    * Puntos de `location` del collar entre `from` y `now`. Si `from` cambió (empezó
@@ -52,7 +69,8 @@ export class DayLocationCache {
     from: Date,
     now: number,
   ): Promise<HistoryPoint[]> {
-    const entry = this.entryFor(deviceId, from.getTime());
+    this.evictStale(from.getTime(), now);
+    const entry = this.entryFor(deviceId, from.getTime(), now);
     if (entry.pending) {
       await entry.pending;
     } else if (
@@ -67,14 +85,30 @@ export class DayLocationCache {
     return entry.points;
   }
 
+  /** Descarta las entradas de otro día y las que no se consultan hace más de 15 min. */
+  private evictStale(from: number, now: number): void {
+    for (const [deviceId, entry] of this.entries) {
+      if (entry.from !== from || now - entry.lastUsedAt > IDLE_TTL_MS) {
+        this.entries.delete(deviceId);
+      }
+    }
+  }
+
   /** Busca (o crea) la entrada y la deja como la usada más recientemente. */
-  private entryFor(deviceId: string, from: number): Entry {
+  private entryFor(deviceId: string, from: number, now: number): Entry {
     const current = this.entries.get(deviceId);
     this.entries.delete(deviceId);
-    const entry =
+    const entry: Entry =
       current && current.from === from
         ? current
-        : { from, points: [], syncedUntil: null, pending: null };
+        : {
+            from,
+            lastUsedAt: now,
+            points: [],
+            syncedUntil: null,
+            pending: null,
+          };
+    entry.lastUsedAt = now;
     this.entries.set(deviceId, entry);
     if (this.entries.size > MAX_CACHED_DEVICES) {
       // Un `Map` recorre en orden de inserción: la primera es la menos usada.

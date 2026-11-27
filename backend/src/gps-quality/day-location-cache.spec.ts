@@ -7,6 +7,7 @@ import { translateOvenbirdError } from '../ovenbird/ovenbird.errors';
 import { OvenbirdGateway } from '../ovenbird/ovenbird.gateway';
 import {
   DayLocationCache,
+  IDLE_TTL_MS,
   MAX_CACHED_DEVICES,
   MIN_SYNC_INTERVAL_MS,
   SYNC_OVERLAP_MS,
@@ -174,5 +175,73 @@ describe('DayLocationCache', () => {
     expect(ovenbird.getLocationHistory).not.toHaveBeenCalled();
     await cache.pointsSince('dev-0', DAY_FROM, now + 1000);
     expect(requested(0)[1]).toBe('2026-11-22T02:50:00.000Z');
+    expect(cache.size).toBe(MAX_CACHED_DEVICES);
+  });
+
+  describe('no crece sin límite', () => {
+    const NEXT_DAY_FROM = new Date('2026-11-23T02:50:00.000Z');
+
+    it('al empezar otro día, la primera consulta (de cualquier collar) descarta los puntos del día anterior de todos', async () => {
+      ovenbird.getLocationHistory.mockResolvedValue([
+        fakeLocationPoint('2026-11-22T10:00:00Z'),
+      ]);
+      await cache.pointsSince('dev-1', DAY_FROM, at('2026-11-22T23:00:00Z'));
+      await cache.pointsSince('dev-2', DAY_FROM, at('2026-11-22T23:00:00Z'));
+      expect(cache.size).toBe(2);
+
+      await cache.pointsSince(
+        'dev-3',
+        NEXT_DAY_FROM,
+        at('2026-11-23T03:05:00Z'),
+      );
+
+      expect(cache.size).toBe(1);
+    });
+
+    it('descarta los collares que no se consultan hace más de 15 min (por ejemplo, desvinculados)', async () => {
+      const t0 = at('2026-11-22T14:00:00Z');
+      await cache.pointsSince('dev-1', DAY_FROM, t0);
+      await cache.pointsSince('dev-2', DAY_FROM, t0);
+
+      await cache.pointsSince('dev-2', DAY_FROM, t0 + IDLE_TTL_MS + 1);
+
+      expect(cache.size).toBe(1);
+      // Si vuelve a consultarse, empieza de cero (pide todo el día).
+      ovenbird.getLocationHistory.mockClear();
+      await cache.pointsSince('dev-1', DAY_FROM, t0 + IDLE_TTL_MS + 2);
+      expect(requested(0)[1]).toBe('2026-11-22T02:50:00.000Z');
+    });
+
+    it('un collar que se sigue consultando (cada 30 s) no se descarta', async () => {
+      const t0 = at('2026-11-22T14:00:00Z');
+      for (let t = t0; t <= t0 + 2 * IDLE_TTL_MS; t += 30_000) {
+        await cache.pointsSince('dev-1', DAY_FROM, t);
+      }
+
+      expect(cache.size).toBe(1);
+      // Solo la primera consulta pidió desde el inicio del día.
+      const starts = ovenbird.getLocationHistory.mock.calls.map(([, from]) =>
+        from.toISOString(),
+      );
+      expect(
+        starts.filter((s) => s === '2026-11-22T02:50:00.000Z'),
+      ).toHaveLength(1);
+    });
+
+    it('nunca guarda puntos de antes del inicio del día', async () => {
+      ovenbird.getLocationHistory.mockResolvedValue([
+        fakeLocationPoint('2026-11-21T23:00:00Z'),
+        fakeLocationPoint('2026-11-22T02:49:59Z'),
+        fakeLocationPoint('2026-11-22T02:50:00Z'),
+      ]);
+
+      const points = await cache.pointsSince(
+        'dev-1',
+        DAY_FROM,
+        at('2026-11-22T14:00:00Z'),
+      );
+
+      expect(tsOf(points)).toEqual(['2026-11-22T02:50:00.000Z']);
+    });
   });
 });
