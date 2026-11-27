@@ -159,17 +159,29 @@ describe('OvenbirdGateway', () => {
   describe('getLocationHistory', () => {
     const from = new Date('2026-11-20T00:00:00.000Z');
 
-    /** Historial falso: devuelve los puntos de `all` dentro de [from, to], cortados en `limit`. */
+    /**
+     * Historial falso con el comportamiento verificado de Ovenbird: los puntos de `all`
+     * dentro de `[from, to]` (las dos puntas incluidas), los más viejos primero,
+     * cortados en `limit`. Con `maxCalls`, falla en vez de quedar en un bucle.
+     */
     function serveHistory(
       sdk: ReturnType<typeof createSdk>['sdk'],
       all: HistoryPoint[],
+      { maxCalls = Infinity }: { maxCalls?: number } = {},
     ) {
+      const sorted = [...all].sort((a, b) => a.ts.getTime() - b.ts.getTime());
       sdk.devices.history.mockImplementation(
         async (
           _id: string,
           q: { dp: string; from: Date; to: Date; limit: number },
-        ) =>
-          all.filter((p) => p.ts >= q.from && p.ts <= q.to).slice(0, q.limit),
+        ) => {
+          if (sdk.devices.history.mock.calls.length > maxCalls) {
+            throw new Error('demasiados pedidos: ¿bucle?');
+          }
+          return sorted
+            .filter((p) => p.ts >= q.from && p.ts <= q.to)
+            .slice(0, q.limit);
+        },
       );
     }
 
@@ -193,7 +205,13 @@ describe('OvenbirdGateway', () => {
       }
     });
 
-    it('si una parte vuelve llena, la parte en dos y no pierde puntos', async () => {
+    /** Inicio (`from`) de cada pedido de historial, en ms desde `from`. */
+    const requestedStarts = (sdk: ReturnType<typeof createSdk>['sdk']) =>
+      sdk.devices.history.mock.calls.map(
+        ([, q]) => q.from.getTime() - from.getTime(),
+      );
+
+    it('si un pedido vuelve lleno, sigue desde el ts del último punto (que se repite y se descarta)', async () => {
       const { sdk, gateway } = createSdk();
       // 450 puntos en un solo día, uno por minuto: no entran en un pedido de 200.
       const all = Array.from({ length: 450 }, (_, i) =>
@@ -206,7 +224,112 @@ describe('OvenbirdGateway', () => {
 
       expect(points).toHaveLength(450);
       expect(points.map((p) => p.ts)).toEqual(all.map((p) => p.ts));
-      expect(sdk.devices.history.mock.calls.length).toBeGreaterThan(1);
+      // 0..199, 199..398 y 398..449: cada pedido arranca en el último del anterior.
+      expect(requestedStarts(sdk)).toEqual([0, 199 * 60_000, 398 * 60_000]);
+      for (const [, q] of sdk.devices.history.mock.calls) {
+        expect(q.to).toEqual(to);
+      }
+    });
+
+    it('un día con un reporte cada 15 s: 29 pedidos (partiendo en dos eran 63)', async () => {
+      const { sdk, gateway } = createSdk();
+      const to = new Date(from.getTime() + HISTORY_CHUNK_MS);
+      const all: HistoryPoint[] = [];
+      for (let t = from.getTime(); t <= to.getTime(); t += 15_000) {
+        all.push(fakeLocationPoint(new Date(t)));
+      }
+      serveHistory(sdk, all);
+
+      const points = await gateway.getLocationHistory('dev', from, to);
+
+      expect(points).toHaveLength(5761);
+      expect(sdk.devices.history).toHaveBeenCalledTimes(29);
+    });
+
+    it('si los 200 puntos tienen el mismo ts, sigue 1 ms después (no queda en un bucle)', async () => {
+      const { sdk, gateway } = createSdk();
+      const same = new Date(from.getTime() + 5000);
+      const all = [
+        ...Array.from({ length: 250 }, () => fakeLocationPoint(same)),
+        fakeLocationPoint(new Date(from.getTime() + 9000)),
+      ];
+      serveHistory(sdk, all, { maxCalls: 10 });
+
+      const points = await gateway.getLocationHistory(
+        'dev',
+        from,
+        new Date(from.getTime() + 60_000),
+      );
+
+      // Los 250 con el mismo ts quedan como uno solo (igual que antes).
+      expect(points.map((p) => p.ts.getTime() - from.getTime())).toEqual([
+        5000, 9000,
+      ]);
+      expect(requestedStarts(sdk)).toEqual([0, 5000, 5001]);
+    });
+
+    it('también si el ts repetido es justo el inicio del pedido', async () => {
+      const { sdk, gateway } = createSdk();
+      serveHistory(
+        sdk,
+        Array.from({ length: 200 }, () => fakeLocationPoint(from)),
+        { maxCalls: 10 },
+      );
+
+      const points = await gateway.getLocationHistory(
+        'dev',
+        from,
+        new Date(from.getTime() + 60_000),
+      );
+
+      expect(points).toHaveLength(1);
+      expect(requestedStarts(sdk)).toEqual([0, 1]);
+    });
+
+    it('si Ovenbird ignorara el from y repitiera los mismos puntos, corta (no queda en un bucle)', async () => {
+      const { sdk, gateway } = createSdk();
+      const page = Array.from({ length: 200 }, (_, i) =>
+        fakeLocationPoint(new Date(from.getTime() + i * 1000)),
+      );
+      sdk.devices.history.mockResolvedValue(page);
+
+      const points = await gateway.getLocationHistory(
+        'dev',
+        from,
+        new Date(from.getTime() + 60 * 60_000),
+      );
+
+      expect(points).toHaveLength(200);
+      // 0 → 199 s (último) → 199 s + 1 ms → vuelven puntos anteriores: corta.
+      expect(requestedStarts(sdk)).toEqual([0, 199_000, 199_001]);
+    });
+
+    it('pide de a un pedido por vez, sin paralelizar', async () => {
+      const { sdk, gateway } = createSdk();
+      const to = new Date(from.getTime() + 2 * HISTORY_CHUNK_MS);
+      const all: HistoryPoint[] = [];
+      for (let t = from.getTime(); t <= to.getTime(); t += 60_000) {
+        all.push(fakeLocationPoint(new Date(t)));
+      }
+      let inFlight = 0;
+      let maxInFlight = 0;
+      sdk.devices.history.mockImplementation(
+        async (_id: string, q: { from: Date; to: Date; limit: number }) => {
+          inFlight++;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await new Promise((resolve) => setImmediate(resolve));
+          inFlight--;
+          return all
+            .filter((p) => p.ts >= q.from && p.ts <= q.to)
+            .slice(0, q.limit);
+        },
+      );
+
+      const points = await gateway.getLocationHistory('dev', from, to);
+
+      expect(points).toHaveLength(all.length);
+      expect(sdk.devices.history.mock.calls.length).toBeGreaterThan(2);
+      expect(maxInFlight).toBe(1);
     });
 
     it('no duplica un punto que cae justo en el borde entre dos partes', async () => {

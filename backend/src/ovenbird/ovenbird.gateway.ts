@@ -31,8 +31,6 @@ export interface EmbedTokenResult {
 export const OVENBIRD_MAX_LIMIT = 200;
 /** El historial se pide de a un día por solicitud (Plan §2.3). */
 export const HISTORY_CHUNK_MS = 24 * 60 * 60 * 1000;
-/** Debajo de este rango no se sigue partiendo aunque la parte venga llena. */
-export const HISTORY_MIN_SPLIT_MS = 1000;
 
 /**
  * Adaptador de Ovenbird: el **único** lugar del backend que usa `@ovenbird/node`.
@@ -77,8 +75,8 @@ export class OvenbirdGateway {
 
   /**
    * Historial completo del DP `location` entre `from` y `to`, ordenado por `ts`.
-   * Sin `everyS` (no saltea puntos). Pide de a un día; si una parte vuelve llena
-   * (`limit` puntos), la parte en dos y vuelve a pedir cada mitad (Plan §2.3).
+   * Sin `everyS` (no saltea puntos). Pide de a un día y de a un pedido por vez; si un
+   * pedido vuelve lleno (`limit` puntos), sigue desde el `ts` del último (Plan §2.3).
    */
   async getLocationHistory(
     deviceId: string,
@@ -115,36 +113,56 @@ export class OvenbirdGateway {
     );
   }
 
-  /** Pide `[start, end]` y guarda los puntos en `out` (por `ts`, así los bordes no se duplican). */
+  /**
+   * Pide `[start, end]` y guarda los puntos en `out`, por `ts` (así no se repiten).
+   *
+   * Cuando corta en `limit`, Ovenbird devuelve los puntos **más viejos** del rango,
+   * en orden, y `from` es inclusivo (verificado el 27/11, Plan §2.3). Por eso, si un
+   * pedido vuelve lleno, el siguiente empieza en el `ts` del último punto recibido:
+   * ese punto vuelve a llegar y se descarta por `ts`. El inicio avanza siempre, así
+   * que no puede quedar en un bucle:
+   * - Si los `limit` puntos tienen todos el mismo `ts`, se sigue 1 ms después (no se
+   *   pierde nada: los puntos con el mismo `ts` igual se guardan como uno solo).
+   * - Si Ovenbird devolviera solo puntos anteriores al inicio pedido, se corta.
+   */
   private async collectHistory(
     deviceId: string,
     start: number,
     end: number,
     out: Map<number, HistoryPoint>,
   ): Promise<void> {
-    const points = await this.call('devices.history', () =>
-      this.ob.devices.history(deviceId, {
-        dp: 'location',
-        from: new Date(start),
-        to: new Date(end),
-        limit: OVENBIRD_MAX_LIMIT,
-      }),
-    );
+    let cursor = start;
+    while (cursor <= end) {
+      const from = cursor;
+      const points = await this.call('devices.history', () =>
+        this.ob.devices.history(deviceId, {
+          dp: 'location',
+          from: new Date(from),
+          to: new Date(end),
+          limit: OVENBIRD_MAX_LIMIT,
+        }),
+      );
+      let last = -Infinity;
+      for (const point of points) {
+        const ts = point.ts.getTime();
+        out.set(ts, { ts: point.ts, value: point.value });
+        if (ts > last) last = ts;
+      }
 
-    if (points.length >= OVENBIRD_MAX_LIMIT) {
-      if (end - start > HISTORY_MIN_SPLIT_MS) {
-        const mid = start + Math.floor((end - start) / 2);
-        await this.collectHistory(deviceId, start, mid, out);
-        await this.collectHistory(deviceId, mid, end, out);
+      if (points.length < OVENBIRD_MAX_LIMIT) return;
+      if (last > cursor) {
+        cursor = last;
+      } else if (last === cursor) {
+        this.logger.warn(
+          `devices.history: ${points.length} puntos con el mismo ts; se sigue 1 ms después`,
+        );
+        cursor += 1;
+      } else {
+        this.logger.warn(
+          'devices.history devolvió puntos anteriores al from pedido; se corta',
+        );
         return;
       }
-      this.logger.warn(
-        `devices.history: ${points.length} puntos en ${end - start} ms; puede faltar alguno`,
-      );
-    }
-
-    for (const point of points) {
-      out.set(point.ts.getTime(), { ts: point.ts, value: point.value });
     }
   }
 

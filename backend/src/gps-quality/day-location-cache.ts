@@ -36,7 +36,7 @@ interface Entry {
  * `filteredCount` de `/gps-quality`.
  *
  * Sin esto, cada consulta pediría a Ovenbird todo el día (con un reporte cada 15 s,
- * hasta ~5760 puntos y ~63 pedidos, porque el historial no tiene cursor), y el
+ * hasta ~5760 puntos y ~29 pedidos de 200, porque el historial no tiene cursor), y el
  * frontend la repite cada 30 s. Con el caché, la primera consulta del día trae todo
  * y las siguientes piden solo lo nuevo (más los últimos 5 min): un pedido, y como
  * mucho uno cada 15 s por collar aunque haya varias pantallas abiertas.
