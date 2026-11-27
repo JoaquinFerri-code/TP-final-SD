@@ -156,7 +156,7 @@ Anuncia **solo** nuestra variante. Con esto:
 |:---:|---|---|
 | `401` | `UNAUTHORIZED` | Falta el token o es inválido |
 | `404` | `PET_NOT_FOUND` | La mascota no existe **o es de otro usuario** (nunca `403`, para no revelar que existe) |
-| `409` | `PET_HAS_NO_DEVICE` | La mascota no tiene collar vinculado |
+| `409` | `PET_HAS_NO_DEVICE` | La mascota no tiene collar vinculado (no en `/gps-settings`: los umbrales no necesitan collar y se pueden fijar antes de vincularlo) |
 | `502` / `503` | `OVENBIRD_UNAVAILABLE` | Ovenbird no responde (traducción de errores del SDK, sin exponer detalles) |
 
 ---
@@ -198,7 +198,7 @@ Anuncia **solo** nuestra variante. Con esto:
 | `accuracyM` | `number \| null` | Precisión estimada en metros (`hdop × 2.5`) | Texto "±X m" y radio del círculo en el mapa |
 | `hdop` | `number \| null` | HDOP de la última lectura | Detalle técnico; base de `accuracyM` |
 | `fix` | `"none" \| "2d" \| "3d"` | Tipo de fix (mismos valores que el DP `location`) | Explicar por qué una lectura es de menor calidad |
-| `lastFixAt` | `string` (ISO) \| `null` | Hora del fix de la última lectura (`LOCATION.ts`, que la unidad completa con el TLV `0x22`). Si llegó en `0`, se usa la hora en que la registró la plataforma | "Hace 2 minutos"; detectar posiciones viejas |
+| `lastFixAt` | `string` (ISO) \| `null` | Hora del fix de la última lectura (`LOCATION.ts`, que la unidad completa con el TLV `0x22`). Si llegó en `0`, se usa la hora en que la registró la plataforma. Se devuelve tal como llega, aunque sea muy vieja o esté en el futuro (no se reemplaza por otra hora); solo una hora inválida o en `0` da `null` | "Hace 2 minutos"; detectar posiciones viejas |
 | `filteredCount` | `number` | Lecturas descartadas desde `filteredSince` | Mostrar que el filtro trabaja |
 | `filteredSince` | `string` (ISO) | Inicio del día (hora argentina, expresado en UTC) | Que `filteredCount` tenga sentido |
 
@@ -229,7 +229,7 @@ Anuncia **solo** nuestra variante. Con esto:
 | Path | `petId` | `string` | Sí | — | — |
 | Query | `from` | `string` (ISO) | No | Ahora − 24 h | Fecha ISO válida |
 | Query | `to` | `string` (ISO) | No | Ahora | Fecha ISO válida, `to > from` |
-| Query | `includeFiltered` | `boolean` | No | `false` | `true` / `false` |
+| Query | `includeFiltered` | `boolean` | No | `false` | Solo `true` o `false`, en minúsculas; otro valor (vacío, `1`, `TRUE`, repetido) → `400` |
 
 **Rango máximo: 7 días.**
 
@@ -288,11 +288,13 @@ GET /api/v1/pets/p_123/gps-track?from=2026-11-22T10:00:00Z&to=2026-11-22T14:00:0
 
 > El resumen cuenta todos los puntos, aunque `includeFiltered=false` no los devuelva.
 
+> Para la regla `JUMP` (sección 8.3), el backend también lee los **10 minutos antes de `from`**, así el primer punto del rango tiene contra qué compararse. Esos puntos se clasifican, pero no se devuelven ni se cuentan en el resumen. Lo mismo para `filteredCount` de `/gps-quality`: se lee desde 10 min antes de `filteredSince`.
+
 #### ❌ Errores propios
 
 | Status | `code` | Cuándo |
 |:---:|---|---|
-| `400` | `VALIDATION_ERROR` | `from`/`to` inválidos, `to <= from` o rango > 7 días (con `errors[]`) |
+| `400` | `VALIDATION_ERROR` | `from`/`to` inválidos, `to <= from`, rango > 7 días o `includeFiltered` distinto de `true`/`false` (con `errors[]`) |
 
 ---
 
@@ -308,6 +310,8 @@ GET /api/v1/pets/p_123/gps-track?from=2026-11-22T10:00:00Z&to=2026-11-22T14:00:0
 { "maxHdop": 5, "maxSpeedKmh": 60, "updatedAt": "2026-11-22T12:00:00Z" }
 ```
 
+Si la mascota nunca cambió sus umbrales (no hay fila), devuelve los defaults del servidor con `"updatedAt": null`.
+
 #### 📤 `PUT` → Request
 
 ```json
@@ -319,7 +323,7 @@ GET /api/v1/pets/p_123/gps-track?from=2026-11-22T10:00:00Z&to=2026-11-22T14:00:0
 | `maxHdop` | `number` | No | 1 – 20 | `5` | Arriba de este HDOP: `LOW_QUALITY` |
 | `maxSpeedKmh` | `number` | No | 5 – 150 | `60` | Si la velocidad implícita entre dos puntos lo supera: `JUMP` |
 
-Response `200 OK`: la configuración actualizada. Se aplica a las lecturas nuevas; las ya clasificadas no se recalculan.
+Response `200 OK`: la configuración actualizada. **Se aplica a todo el recorrido:** como no se guarda ninguna clasificación (opción A, sección 6), desde la consulta siguiente `/gps-track` (de cualquier rango, también el ya pasado) y `filteredCount` de `/gps-quality` se recalculan con los umbrales nuevos.
 
 ---
 
@@ -440,7 +444,11 @@ Se corta en la primera regla que se cumple:
 export class GpsTrackQueryDto {
   @IsOptional() @IsISO8601() from?: string;
   @IsOptional() @IsISO8601() to?: string;
-  @IsOptional() @Transform(({ value }) => value === 'true') @IsBoolean()
+  // Solo "true" o "false": otro valor queda sin convertir y @IsBoolean da 400
+  // (no se toma como false, que escondería los descartados sin avisar).
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
   includeFiltered?: boolean = false;
 }
 
