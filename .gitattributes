@@ -1,2 +1,12 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Todos los archivos de texto se guardan y se sacan con LF (también en Windows),
+# para que Prettier/ESLint (endOfLine: "lf") no los marquen como modificados.
+* text=auto eol=lf
+
+# Binarios
+*.pdf binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
