@@ -172,7 +172,7 @@ Estas variables llegan al navegador, así que **ninguna es secreta**. Nunca pone
 
 ## Decisiones de diseño
 
-El registro completo, con fechas, está en la sección "Decisiones tomadas" de [`Plan.md`](Plan.md). Estas son las principales del backend.
+El registro completo, con fechas, está en la sección "Decisiones tomadas" de [`PLAN.md`](PLAN.md). Estas son las principales del backend.
 
 - **NestJS 10 y Prisma 6, no las últimas versiones.** `@ovenbird/node` declara compatibilidad solo con `@nestjs/common` 10, y NestJS 12 y Prisma 7 pasan a ESM y cambian las pruebas. Con estas versiones el proyecto sigue en CommonJS + Jest.
 - **Un módulo por dominio y lo común en un solo lugar.** Los módulos son `auth`, `users`, `pets`, `devices`, `ovenbird`, `capabilities` y `prisma`. En `common/` están los errores (`AppProblem` y el filtro RFC 9457), la paginación y las validaciones reutilizables. La verificación de dueño de una mascota es una sola función: `findOwnedPetOrThrow`.

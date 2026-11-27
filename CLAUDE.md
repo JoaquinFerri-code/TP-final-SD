@@ -1,13 +1,13 @@
 # CLAUDE.md · TP final IoT · Grupo 2 (Calidad de GPS)
 
-> **Leer `Plan.md` antes de cada tarea.** Hacer solo el paso pedido, marcarlo como ✅ al terminar y anotar en "Decisiones tomadas" lo que se haya decidido.
+> **Leer `PLAN.md` antes de cada tarea.** Hacer solo el paso pedido, marcarlo como ✅ al terminar y anotar en "Decisiones tomadas" lo que se haya decidido.
 
 ## Reglas fijas
 
 ### 1.1 Documentos que mandan (en este orden)
 1. `docs/ESPECIFICACION_INTEROPERABILIDAD_COMPLETA.md`, **Parte II** (contrato REST común entre los 8 grupos).
 2. `docs/API_Calidad_GPS.md` (endpoints y reglas de nuestra variante).
-3. `Plan.md`.
+3. `PLAN.md`.
 
 Si algo no está definido, elegir lo más simple, anotarlo en "Decisiones tomadas" y avisar. No inventar campos ni rutas comunes.
 

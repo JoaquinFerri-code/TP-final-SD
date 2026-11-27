@@ -1,4 +1,4 @@
-// Modelo de datos del backend (Plan.md, sección 4).
+// Modelo de datos del backend (PLAN.md, sección 4).
 
 generator client {
   provider = "prisma-client-js"
