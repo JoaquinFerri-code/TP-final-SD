@@ -2,12 +2,18 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { AuthBrand } from '@/components/AuthBrand';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { GuestOnly, useNextPath } from '@/components/GuestOnly';
 import { useSession } from '@/components/SessionProvider';
 import { TextField } from '@/components/TextField';
 import { isEmailTaken } from '@/lib/auth';
-import { MIN_PASSWORD, splitServerErrors, validateRegister, type FieldErrors } from '@/lib/forms';
+import {
+  MIN_PASSWORD,
+  splitServerErrors,
+  validateRegister,
+  type FieldErrors,
+} from '@/lib/forms';
 import { type ApiError, toApiError } from '@/lib/problem';
 
 const FIELDS = ['name', 'email', 'password', 'phone'] as const;
@@ -15,7 +21,13 @@ const FIELDS = ['name', 'email', 'password', 'phone'] as const;
 export function RegisterForm() {
   const session = useSession();
   const next = useNextPath();
-  const [values, setValues] = useState({ name: '', email: '', password: '', passwordConfirm: '', phone: '' });
+  const [values, setValues] = useState({
+    name: '',
+    email: '',
+    password: '',
+    passwordConfirm: '',
+    phone: '',
+  });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<ApiError | null>(null);
   const [emailTaken, setEmailTaken] = useState(false);
@@ -55,11 +67,13 @@ export function RegisterForm() {
     }
   }
 
-  const loginLink = next === '/mascotas' ? '/login' : `/login?next=${encodeURIComponent(next)}`;
+  const loginLink =
+    next === '/mascotas' ? '/login' : `/login?next=${encodeURIComponent(next)}`;
 
   return (
     <GuestOnly>
       <section className="card auth-card">
+        <AuthBrand />
         <h1>Crear cuenta</h1>
         <form onSubmit={onSubmit} noValidate>
           <TextField
@@ -118,7 +132,11 @@ export function RegisterForm() {
             error={fieldErrors.phone}
           />
           {formError && <ErrorMessage error={formError} />}
-          <button type="submit" className="button button-block" disabled={submitting}>
+          <button
+            type="submit"
+            className="button button-block"
+            disabled={submitting}
+          >
             {submitting ? 'Creando la cuenta…' : 'Crear cuenta'}
           </button>
         </form>

@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import {
   createPairingCode,
@@ -30,7 +31,10 @@ import { getPet } from '@/lib/pets';
 import { toApiError, type ApiError } from '@/lib/problem';
 import type { Device, PairingCode, Pet } from '@/lib/types';
 
-type PetState = { kind: 'loading' } | { kind: 'ok'; pet: Pet } | { kind: 'error'; error: unknown };
+type PetState =
+  | { kind: 'loading' }
+  | { kind: 'ok'; pet: Pet }
+  | { kind: 'error'; error: unknown };
 
 type DevicesState =
   | { kind: 'loading' }
@@ -93,10 +97,18 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
       const page = await listDevices(controller.signal);
       const list = Array.isArray(page?.data) ? page.data : [];
       const total = Number(page?.meta?.total);
-      setDevices({ kind: 'ok', list, total: Number.isFinite(total) ? total : list.length });
+      setDevices({
+        kind: 'ok',
+        list,
+        total: Number.isFinite(total) ? total : list.length,
+      });
     } catch (error) {
       if (isAbort(error)) return;
-      setDevices((prev) => (prev.kind === 'ok' ? { ...prev, refreshError: error } : { kind: 'error', error }));
+      setDevices((prev) =>
+        prev.kind === 'ok'
+          ? { ...prev, refreshError: error }
+          : { kind: 'error', error },
+      );
     } finally {
       if (devicesAbort.current === controller) setRefreshing(false);
     }
@@ -141,7 +153,10 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
     return (
       <section className="card">
         <h1>Collar</h1>
-        <ErrorMessage error={error} onRetry={notFound ? undefined : () => setAttempt((n) => n + 1)} />
+        <ErrorMessage
+          error={error}
+          onRetry={notFound ? undefined : () => setAttempt((n) => n + 1)}
+        />
         <Link href="/mascotas">Volver a Mis mascotas</Link>
       </section>
     );
@@ -149,7 +164,9 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
 
   const current: Pet = pet;
   const list = devices.kind === 'ok' ? devices.list : [];
-  const currentDevice = current.deviceId ? list.find((d) => d.deviceId === current.deviceId) : undefined;
+  const currentDevice = current.deviceId
+    ? list.find((d) => d.deviceId === current.deviceId)
+    : undefined;
   const hasFreeDevices = list.some((d) => d.petId === null);
 
   async function generateCode() {
@@ -174,7 +191,9 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
       const updated = await linkDevice(current.id, device.deviceId);
       setPetState({ kind: 'ok', pet: updated });
       setPairing(null);
-      setNotice(`Listo: ${deviceLabel(device, device.deviceId)} quedó vinculado a ${updated.name}.`);
+      setNotice(
+        `Listo: ${deviceLabel(device, device.deviceId)} quedó vinculado a ${updated.name}.`,
+      );
     } catch (error) {
       const problem = describeLinkError(error, current.name);
       setLinkError(problem);
@@ -221,7 +240,10 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
       <p className="back-link">
         <Link href="/mascotas">← Mis mascotas</Link>
       </p>
-      <h1>Collar de {current.name}</h1>
+      <h1 className="title-with-icon">
+        <IconCircle icon="collar" tone="pink" />
+        Collar de {current.name}
+      </h1>
 
       <p className="notice" role="status" aria-live="polite">
         {notice}
@@ -232,17 +254,29 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
         {current.deviceId ? (
           <div className="device-current">
             <div className="pet-info">
-              <p className="pet-name">{deviceLabel(currentDevice, current.deviceId)}</p>
+              <p className="pet-name">
+                {deviceLabel(currentDevice, current.deviceId)}
+              </p>
               {currentDevice && (
                 <>
-                  <p className="pet-meta">{formatLastSeen(currentDevice.lastSeenAt, now)}</p>
-                  <span className={currentDevice.online ? 'badge badge-ok' : 'badge'}>
+                  <p className="pet-meta">
+                    {formatLastSeen(currentDevice.lastSeenAt, now)}
+                  </p>
+                  <span
+                    className={
+                      currentDevice.online ? 'badge badge-ok' : 'badge'
+                    }
+                  >
                     {currentDevice.online ? 'En línea' : 'Desconectado'}
                   </span>
                 </>
               )}
             </div>
-            <button type="button" className="button button-secondary button-danger-outline" onClick={askUnlink}>
+            <button
+              type="button"
+              className="button button-secondary button-danger-outline"
+              onClick={askUnlink}
+            >
               Desvincular
             </button>
           </div>
@@ -257,10 +291,16 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
           {!pairing && (
             <>
               <p className="pet-meta">
-                Generá un código y escribilo en la app Ovenbird Smart del celular. El collar aparece en la lista de
-                abajo cuando termina el emparejamiento.
+                Generá un código y escribilo en la app Ovenbird Smart del
+                celular. El collar aparece en la lista de abajo cuando termina
+                el emparejamiento.
               </p>
-              <button type="button" className="button" onClick={generateCode} disabled={pairingBusy}>
+              <button
+                type="button"
+                className="button"
+                onClick={generateCode}
+                disabled={pairingBusy}
+              >
                 {pairingBusy ? 'Generando…' : 'Emparejar collar'}
               </button>
             </>
@@ -270,25 +310,42 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
               <p className="pairing-caption">Código de emparejamiento</p>
               <p className="pairing-code">{pairing.code}</p>
               <p className="pairing-caption">
-                {left !== null ? `Vence en ${formatCountdown(left)}` : 'Vale 10 minutos'} · sirve una sola vez
+                {left !== null
+                  ? `Vence en ${formatCountdown(left)}`
+                  : 'Vale 10 minutos'}{' '}
+                · sirve una sola vez
               </p>
               <ol className="steps">
-                <li>Encendé la unidad del collar y dejala cerca del celular, con el Bluetooth activado.</li>
                 <li>
-                  Abrí la app <strong>Ovenbird Smart</strong> y elegí agregar un dispositivo.
+                  Encendé la unidad del collar y dejala cerca del celular, con
+                  el Bluetooth activado.
+                </li>
+                <li>
+                  Abrí la app <strong>Ovenbird Smart</strong> y elegí agregar un
+                  dispositivo.
                 </li>
                 <li>Cuando la app lo pida, ingresá este código.</li>
                 <li>
-                  Al terminar, el collar aparece en &quot;Collares disponibles&quot; (la lista se actualiza sola cada{' '}
-                  {DEVICES_POLL_MS / 1000} segundos). Tocá &quot;Vincular a {current.name}&quot;.
+                  Al terminar, el collar aparece en &quot;Collares
+                  disponibles&quot; (la lista se actualiza sola cada{' '}
+                  {DEVICES_POLL_MS / 1000} segundos). Tocá &quot;Vincular a{' '}
+                  {current.name}&quot;.
                 </li>
               </ol>
             </div>
           )}
           {pairing && !codeActive && (
             <>
-              <p className="pet-meta">El código venció. Si todavía no lo ingresaste en la app, generá otro.</p>
-              <button type="button" className="button" onClick={generateCode} disabled={pairingBusy}>
+              <p className="pet-meta">
+                El código venció. Si todavía no lo ingresaste en la app, generá
+                otro.
+              </p>
+              <button
+                type="button"
+                className="button"
+                onClick={generateCode}
+                disabled={pairingBusy}
+              >
                 {pairingBusy ? 'Generando…' : 'Generar otro código'}
               </button>
             </>
@@ -313,11 +370,16 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
         {linkError && <ErrorMessage error={linkError} />}
 
         {devices.kind === 'loading' && <Loading label="Buscando collares…" />}
-        {devices.kind === 'error' && <ErrorMessage error={devices.error} onRetry={refreshDevices} />}
-        {devices.kind === 'ok' && devices.refreshError !== undefined && <ErrorMessage error={devices.refreshError} />}
+        {devices.kind === 'error' && (
+          <ErrorMessage error={devices.error} onRetry={refreshDevices} />
+        )}
+        {devices.kind === 'ok' && devices.refreshError !== undefined && (
+          <ErrorMessage error={devices.refreshError} />
+        )}
         {devices.kind === 'ok' && list.length === 0 && (
           <p className="empty">
-            Todavía no aparece ningún collar. Generá un código y emparejá el collar con la app.
+            Todavía no aparece ningún collar. Generá un código y emparejá el
+            collar con la app.
           </p>
         )}
         {list.length > 0 && (
@@ -325,14 +387,22 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
             {list.map((device) => (
               <li key={device.deviceId} className="pet-card device-card">
                 <div className="pet-info">
-                  <h3 className="pet-name">{deviceLabel(device, device.deviceId)}</h3>
-                  <p className="pet-meta">{formatLastSeen(device.lastSeenAt, now)}</p>
+                  <h3 className="pet-name">
+                    {deviceLabel(device, device.deviceId)}
+                  </h3>
+                  <p className="pet-meta">
+                    {formatLastSeen(device.lastSeenAt, now)}
+                  </p>
                   <span className={device.online ? 'badge badge-ok' : 'badge'}>
                     {device.online ? 'En línea' : 'Desconectado'}
                   </span>
                 </div>
                 <div className="pet-actions">
-                  {device.petId === current.id && <span className="badge badge-ok">Vinculado a {current.name}</span>}
+                  {device.petId === current.id && (
+                    <span className="badge badge-ok">
+                      Vinculado a {current.name}
+                    </span>
+                  )}
                   {device.petId !== null && device.petId !== current.id && (
                     <span className="badge">Vinculado a otra mascota</span>
                   )}
@@ -344,7 +414,9 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
                       disabled={current.deviceId !== null || linkingId !== null}
                       aria-label={`Vincular ${deviceLabel(device, device.deviceId)} a ${current.name}`}
                     >
-                      {linkingId === device.deviceId ? 'Vinculando…' : `Vincular a ${current.name}`}
+                      {linkingId === device.deviceId
+                        ? 'Vinculando…'
+                        : `Vincular a ${current.name}`}
                     </button>
                   )}
                 </div>
@@ -353,7 +425,9 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
           </ul>
         )}
         {current.deviceId && hasFreeDevices && (
-          <p className="field-hint">Para usar otro collar, primero desvinculá el actual.</p>
+          <p className="field-hint">
+            Para usar otro collar, primero desvinculá el actual.
+          </p>
         )}
         {devices.kind === 'ok' && devices.total > list.length && (
           <p className="field-hint">
@@ -373,7 +447,9 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
         onConfirm={confirmUnlink}
         onCancel={() => setUnlinkOpen(false)}
       >
-        <p>El collar queda libre y {current.name} deja de aparecer en el mapa.</p>
+        <p>
+          El collar queda libre y {current.name} deja de aparecer en el mapa.
+        </p>
         <p>Lo podés volver a vincular desde esta pantalla.</p>
       </ConfirmDialog>
     </section>

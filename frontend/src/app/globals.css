@@ -1,39 +1,115 @@
-/* Estilos base: pensados primero para celular y ampliados para escritorio. */
+/*
+ * "¿Dónde está Patroclo?": estilo cálido y amigable, primero para celular.
+ *
+ * - Marca: rojo coral (--brand) para el logo, los títulos y el botón principal.
+ * - Acentos pastel (celeste, rosa, amarillo manteca, menta) solo decorativos:
+ *   tarjetas de mascotas, círculos de íconos y avatares.
+ * - Colores con significado, distintos de la marca y siempre con texto (y un
+ *   punto, un borde o un ícono): --ok (verde), --gps-medium (amarillo),
+ *   --danger (rojo frambuesa, más frío y oscuro que el coral), --neutral (gris),
+ *   --warn (aviso). Contraste revisado (WCAG AA) en claro y oscuro.
+ * - Los botones secundarios son neutros (no coral), así un botón destructivo o
+ *   un error no se confunde con una acción común.
+ */
 :root {
-  --bg: #f6f7f9;
+  --font-display-stack:
+    var(--font-display), 'Baloo 2', 'Arial Rounded MT Bold', system-ui,
+    sans-serif;
+  --font-body-stack:
+    var(--font-body), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --bg: #fff7ec;
   --surface: #ffffff;
-  --text: #1c2430;
-  --muted: #5b6676;
-  --border: #dde2e8;
-  --primary: #2563eb;
-  --primary-text: #ffffff;
-  --danger: #b42318;
-  --danger-bg: #fef3f2;
-  --danger-border: #fecdca;
-  --ok: #1f7a46;
-  --warn: #9a5b00;
-  --warn-bg: #fff7e6;
-  /* Precisión media del GPS (amarillo legible sobre fondo claro). */
-  --gps-medium: #a16207;
-  --radius: 10px;
+  --surface-soft: #fffbf5;
+  --text: #3b2a22;
+  --muted: #6e5a4f;
+  --border: #ecdccb;
+  /* Borde de campos y botones secundarios (≥ 3:1 contra el fondo). */
+  --border-strong: #9a7d69;
+
+  --brand: #d63d2e;
+  --brand-hover: #b93224;
+  --on-brand: #ffffff;
+  --brand-text: #c2352a;
+  --link: #b3301f;
+  --focus: #3b2a22;
+
+  --danger: #a8133f;
+  --danger-bg: #fdebef;
+  --danger-border: #f2a7ba;
+  --ok: #1d7343;
+  --ok-bg: #e2f5e9;
+  --ok-border: #9fd7b6;
+  --warn: #8a5300;
+  --warn-bg: #fff3d1;
+  --warn-border: #e9c66f;
+  /* Precisión media del GPS: texto ámbar legible y punto amarillo. */
+  --gps-medium: #946200;
+  --gps-medium-dot: #e0a800;
+  --gps-medium-bg: #fff4cc;
+  --neutral: #5f6670;
+  --neutral-bg: #eef0f2;
+
+  --sky: #d6ebfb;
+  --pink: #fde0e8;
+  --butter: #ffefbf;
+  --mint: #d3f2e2;
+  --sky-soft: #f0f8fe;
+  --pink-soft: #fff2f5;
+  --butter-soft: #fffaea;
+  --mint-soft: #effaf4;
+
+  --radius: 22px;
+  --radius-sm: 14px;
+  --shadow:
+    0 6px 20px rgba(120, 72, 40, 0.08), 0 1px 3px rgba(120, 72, 40, 0.06);
+  --shadow-lg: 0 18px 40px rgba(80, 40, 20, 0.22);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f141a;
-    --surface: #18202a;
-    --text: #e6ebf1;
-    --muted: #9aa6b5;
-    --border: #2a3542;
-    --primary: #4c8dff;
-    --danger: #ffb4ab;
-    --danger-bg: #2b1513;
-    --danger-border: #5c2621;
-    --ok: #4cc38a;
-    --warn: #f0b45a;
-    --warn-bg: #2b2112;
-    --gps-medium: #facc15;
+    --bg: #1c1512;
+    --surface: #2a201b;
+    --surface-soft: #241b17;
+    --text: #f7ebe2;
+    --muted: #cbb6a8;
+    --border: #47372f;
+    --border-strong: #8c7466;
+
+    --brand: #ff7d63;
+    --brand-hover: #ff957f;
+    --on-brand: #2b120c;
+    --brand-text: #ff8f78;
+    --link: #ffa08c;
+    --focus: #f7ebe2;
+
+    --danger: #ff9cb4;
+    --danger-bg: #3d1a24;
+    --danger-border: #7a3346;
+    --ok: #5fd394;
+    --ok-bg: #183626;
+    --ok-border: #2f6b4a;
+    --warn: #f5bd5c;
+    --warn-bg: #3a2b12;
+    --warn-border: #7a5a22;
+    --gps-medium: #f6cc4a;
+    --gps-medium-dot: #f6cc4a;
+    --gps-medium-bg: #3a3112;
+    --neutral: #b9c0c8;
+    --neutral-bg: #33302e;
+
+    --sky: #22394d;
+    --pink: #4a2735;
+    --butter: #4a3c1c;
+    --mint: #1d4033;
+    --sky-soft: #24272a;
+    --pink-soft: #30222a;
+    --butter-soft: #2f281b;
+    --mint-soft: #1f2b25;
+
+    --shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.55);
     color-scheme: dark;
   }
 }
@@ -53,24 +129,46 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body-stack);
   font-size: 16px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: var(--primary);
+  color: var(--link);
+  font-weight: 600;
+  text-underline-offset: 0.15em;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display-stack);
+  line-height: 1.2;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--brand-text);
   margin: 0 0 0.75rem;
+}
+
+h2 {
+  font-weight: 600;
 }
 
 code,
 pre {
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   font-size: 0.9rem;
+}
+
+/* Foco visible con teclado en todo lo que se puede tocar. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* Estructura */
@@ -84,36 +182,97 @@ pre {
 .app-header {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .app-header-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  min-height: 56px;
+  gap: 0 1rem;
+  min-height: 64px;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  color: var(--brand-text);
+  font-family: var(--font-display-stack);
+  font-size: 1.3rem;
   font-weight: 700;
-  color: var(--text);
+  line-height: 1.1;
   text-decoration: none;
+}
+
+.brand-mark {
+  flex: none;
+}
+
+/* Celulares muy angostos (320 px): el nombre entra en una línea. */
+@media (max-width: 359px) {
+  .brand {
+    font-size: 1.1rem;
+  }
+}
+
+.brand-mark-pin {
+  fill: var(--brand);
+}
+
+.brand-mark-paw {
+  fill: var(--surface);
 }
 
 .app-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 1rem;
+  gap: 0.25rem;
+  width: 100%;
+  padding-bottom: 0.25rem;
+}
+
+.app-nav a,
+.app-nav .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.app-nav a:hover,
+.app-nav .link-button:hover {
+  background: var(--bg);
+}
+
+.app-nav a[aria-current='page'] {
+  background: var(--pink);
+  color: var(--text);
 }
 
 .app-user {
   color: var(--muted);
   max-width: 12rem;
+  padding: 0 0.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (min-width: 760px) {
+  .app-nav {
+    width: auto;
+    justify-content: flex-end;
+    padding-bottom: 0;
+  }
 }
 
 /* Botón con aspecto de enlace (por ejemplo, "Salir"), con área táctil de 44 px. */
@@ -122,22 +281,29 @@ pre {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--link);
   font: inherit;
+  font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
 }
 
+.app-nav .link-button {
+  text-decoration: none;
+  border: 2px solid var(--border);
+}
+
 .app-main {
   padding-top: 1rem;
-  padding-bottom: 2rem;
+  padding-bottom: 2.5rem;
 }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1rem;
+  box-shadow: var(--shadow);
+  padding: 1.25rem 1rem;
 }
 
 @media (min-width: 640px) {
@@ -146,25 +312,77 @@ pre {
   }
 
   .card {
-    padding: 1.5rem;
+    padding: 1.75rem;
   }
 }
 
-/* Botones (mínimo 44 px de alto para el dedo) */
+/* Título con ícono en un círculo de color */
+.title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.icon-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tone, var(--sky));
+  color: var(--text);
+}
+
+.tone-sky {
+  --tone: var(--sky);
+  --tone-soft: var(--sky-soft);
+}
+
+.tone-pink {
+  --tone: var(--pink);
+  --tone-soft: var(--pink-soft);
+}
+
+.tone-butter {
+  --tone: var(--butter);
+  --tone-soft: var(--butter-soft);
+}
+
+.tone-mint {
+  --tone: var(--mint);
+  --tone-soft: var(--mint-soft);
+}
+
+/* Botones tipo píldora (mínimo 44 px de alto para el dedo) */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.4rem;
   min-height: 44px;
-  padding: 0 1rem;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius);
-  background: var(--primary);
-  color: var(--primary-text);
+  padding: 0 1.25rem;
+  border: 2px solid var(--brand);
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--on-brand);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .button:disabled {
@@ -172,9 +390,26 @@ pre {
   cursor: not-allowed;
 }
 
+/* Secundario: neutro, para que el coral quede solo en la acción principal. */
 .button-secondary {
-  background: transparent;
-  color: var(--primary);
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.button-secondary:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .actions {
@@ -192,7 +427,7 @@ pre {
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
+  gap: 0.35rem 1rem;
   margin: 0;
 }
 
@@ -206,9 +441,9 @@ pre {
 }
 
 .result {
-  background: var(--bg);
+  background: var(--surface-soft);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   padding: 0.75rem;
   overflow-x: auto;
 }
@@ -217,16 +452,16 @@ pre {
 .loading {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   color: var(--muted);
   padding: 1rem 0;
 }
 
 .spinner {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.4rem;
+  height: 1.4rem;
   border: 3px solid var(--border);
-  border-top-color: var(--primary);
+  border-top-color: var(--brand);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -243,14 +478,33 @@ pre {
   }
 }
 
-/* Error */
+/* Error: fondo rosado, borde frambuesa y un "!" en un círculo. */
 .error-box {
+  position: relative;
   background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius);
+  border: 2px solid var(--danger-border);
+  border-radius: var(--radius-sm);
   color: var(--danger);
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1rem 0.75rem 3rem;
   margin: 1rem 0;
+}
+
+.error-box::before {
+  content: '!';
+  content: '!' / '';
+  position: absolute;
+  left: 0.85rem;
+  top: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--danger-bg);
+  font-weight: 800;
+  line-height: 1;
 }
 
 .error-box p {
@@ -282,33 +536,42 @@ pre {
 
 .field label {
   display: block;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
+  font-weight: 700;
+  margin-bottom: 0.3rem;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
-  min-height: 44px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  min-height: 48px;
+  padding: 0 1rem;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
 }
 
-.field input:focus {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--text);
 }
 
-.field input[aria-invalid='true'] {
+.field input[aria-invalid='true'],
+.field select[aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+.field input:disabled,
+.field select:disabled {
+  opacity: 0.7;
 }
 
 .field-hint,
 .field-error {
-  margin: 0.25rem 0 0;
+  margin: 0.3rem 0 0;
   font-size: 0.9rem;
 }
 
@@ -318,11 +581,50 @@ pre {
 
 .field-error {
   color: var(--danger);
+  font-weight: 600;
 }
 
+.field-error::before {
+  content: '! ';
+  content: '! ' / '';
+  font-weight: 800;
+}
+
+/* Login y registro */
 .auth-card {
-  max-width: 420px;
+  max-width: 440px;
   margin: 0 auto;
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 1.25rem;
+  padding: 1.25rem 1rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--butter-soft);
+  text-align: center;
+}
+
+.auth-brand-name {
+  margin: 0.25rem 0 0;
+  color: var(--brand-text);
+  font-family: var(--font-display-stack);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.auth-brand-tagline {
+  margin: 0;
+  color: var(--muted);
+}
+
+.auth-card h1 {
+  font-size: 1.4rem;
+  color: var(--text);
 }
 
 .auth-switch {
@@ -339,16 +641,27 @@ pre {
   padding-left: 1.25rem;
 }
 
-/* Botones de acciones destructivas */
+/* Botones de acciones destructivas: frambuesa, nunca coral. */
 .button-danger {
   background: var(--danger);
   border-color: var(--danger);
   color: var(--surface);
 }
 
-.button-danger-outline {
+.button-danger:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+  filter: brightness(0.92);
+}
+
+.button-danger-outline,
+.button-danger-outline:hover:not(:disabled) {
   border-color: var(--danger);
   color: var(--danger);
+}
+
+.button-danger-outline:hover:not(:disabled) {
+  background: var(--danger-bg);
 }
 
 /* Encabezado de pantalla con título y acción principal */
@@ -357,29 +670,62 @@ pre {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.5rem;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .page-head h1 {
   margin: 0;
 }
 
+/* Confirmación (por ejemplo, "Se borró a Firulais."): verde con ✓. */
 .notice {
-  margin: 0 0 0.5rem;
-  color: var(--muted);
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 1rem;
+  border: 2px solid var(--ok-border);
+  border-radius: var(--radius-sm);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.notice::before {
+  content: '✓ ';
+  content: '✓ ' / '';
 }
 
 .notice:empty {
   margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notice:empty::before {
+  content: none;
 }
 
 .empty-state {
-  padding: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 2px dashed var(--border);
+  text-align: center;
+}
+
+.empty-state .icon-circle {
+  margin-bottom: 0.5rem;
 }
 
 .empty-state .empty {
   margin: 0 0 0.25rem;
+}
+
+.empty-state .button {
+  margin-top: 0.75rem;
 }
 
 .form-card {
@@ -387,61 +733,43 @@ pre {
   margin: 0 auto;
 }
 
-.field select {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
-.field select:focus {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-
-.field select[aria-invalid='true'] {
-  border-color: var(--danger);
-}
-
-/* Listado de mascotas */
+/* "Mis mascotas": tarjetas con la foto o la inicial en un círculo pastel */
 .pet-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .pet-card {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.75rem;
-  align-items: start;
+  gap: 0.85rem;
+  align-items: center;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.75rem;
+  background: var(--tone-soft, var(--surface-soft));
+  padding: 1rem;
 }
 
 .pet-avatar {
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--bg);
+  background: var(--tone, var(--sky));
+  border: 3px solid var(--tone, var(--sky));
 }
 
 .pet-avatar-initial {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  font-family: var(--font-display-stack);
+  font-size: 1.8rem;
   font-weight: 700;
-  color: var(--muted);
-  border: 1px solid var(--border);
+  color: var(--text);
 }
 
 .pet-info {
@@ -449,7 +777,9 @@ pre {
 }
 
 .pet-name {
-  font-size: 1.15rem;
+  font-family: var(--font-display-stack);
+  font-size: 1.3rem;
+  font-weight: 600;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -460,19 +790,48 @@ pre {
   overflow-wrap: anywhere;
 }
 
+/* Etiquetas de estado: gris neutro, o verde / frambuesa con un punto. */
 .badge {
-  display: inline-block;
-  margin-top: 0.25rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0.1rem 0.65rem;
+  border: 1px solid transparent;
   border-radius: 999px;
+  background: var(--neutral-bg);
+  color: var(--neutral);
   font-size: 0.85rem;
-  color: var(--muted);
+  font-weight: 700;
+}
+
+.badge-ok,
+.badge-bad {
+  border-color: currentColor;
+}
+
+.badge-ok::before,
+.badge-bad::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .badge-ok {
-  border-color: var(--primary);
-  color: var(--primary);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.badge-bad {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge-bad::before {
+  border-radius: 1px;
+  transform: rotate(45deg);
 }
 
 .pet-actions {
@@ -486,18 +845,14 @@ pre {
   flex: 1 1 120px;
 }
 
-@media (min-width: 640px) {
-  .pet-card {
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
+/* En pantallas anchas, "Mis mascotas" va en dos columnas. */
+@media (min-width: 720px) {
+  .pet-grid {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .pet-actions {
-    grid-column: auto;
-  }
-
-  .pet-actions .button {
-    flex: 0 0 auto;
+  .pet-grid .pet-card {
+    align-content: start;
   }
 }
 
@@ -507,7 +862,7 @@ pre {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .pager-info {
@@ -520,26 +875,26 @@ pre {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(40, 20, 10, 0.55);
 }
 
 .dialog {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1.25rem;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-lg);
 }
 
 .dialog-title {
-  font-size: 1.2rem;
+  font-size: 1.35rem;
   margin: 0 0 0.5rem;
 }
 
@@ -552,7 +907,7 @@ pre {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .dialog-actions .button {
@@ -561,17 +916,17 @@ pre {
 
 /* Collar de la mascota (F4) */
 .back-link {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.75rem;
 }
 
 .screen-section {
-  margin-top: 1.5rem;
+  margin-top: 1.75rem;
 }
 
 .screen-section h2,
 .page-head h2 {
-  font-size: 1.2rem;
-  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+  margin: 0 0 0.6rem;
 }
 
 .page-head h2 {
@@ -590,11 +945,13 @@ pre {
   gap: 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.75rem;
+  background: var(--mint-soft);
+  padding: 1rem;
 }
 
 .device-card {
   grid-template-columns: 1fr;
+  background: var(--surface-soft);
 }
 
 @media (min-width: 640px) {
@@ -604,9 +961,10 @@ pre {
 }
 
 .pairing-box {
-  border: 2px dashed var(--primary);
+  border: 3px dashed var(--brand);
   border-radius: var(--radius);
-  padding: 1rem;
+  background: var(--butter-soft);
+  padding: 1.25rem 1rem;
   text-align: center;
 }
 
@@ -621,6 +979,7 @@ pre {
   font-size: 2.25rem;
   font-weight: 700;
   letter-spacing: 0.2em;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
@@ -632,11 +991,6 @@ pre {
 
 .steps li {
   margin-bottom: 0.25rem;
-}
-
-.badge-bad {
-  border-color: var(--danger);
-  color: var(--danger);
 }
 
 /* Mapa en vivo (F5) */
@@ -660,20 +1014,26 @@ pre {
 
 .map-pet {
   min-height: 44px;
-  padding: 0 1rem;
-  border: 1px solid var(--border);
+  padding: 0 1.1rem;
+  border: 2px solid var(--border-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.map-pet-selected {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-text);
-  font-weight: 600;
+.map-pet:hover {
+  background: var(--bg);
+}
+
+.map-pet-selected,
+.map-pet-selected:hover {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 700;
 }
 
 .map-main {
@@ -682,9 +1042,25 @@ pre {
   min-width: 0;
 }
 
+/* Marco de los mapas: solo el borde, la sombra y las esquinas. */
+.map-frame {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* El mapa recorta su contenido: el foco del teclado se marca en el marco. */
+.map-frame:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .map-placeholder {
   border: 2px dashed var(--border);
   border-radius: var(--radius);
+  background: var(--sky-soft);
   padding: 1.5rem 1rem;
   text-align: center;
   color: var(--muted);
@@ -694,15 +1070,23 @@ pre {
   margin: 0 0 0.5rem;
 }
 
-.live-status {
+.map-placeholder .live-headline {
+  color: var(--text);
+}
+
+/* Fichas de estado con color de significado: borde izquierdo grueso + texto. */
+.live-status,
+.gps-quality {
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-left-width: 6px;
-  border-radius: var(--radius);
-  padding: 0.75rem 1rem;
+  border-left-width: 8px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  padding: 0.9rem 1rem;
 }
 
 .live-status h2 {
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   margin: 0 0 0.25rem;
 }
 
@@ -746,11 +1130,16 @@ pre {
   font-weight: 600;
 }
 
-.live-position-stale {
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius);
+/* Avisos (posición vieja, espera larga, umbrales): ámbar con borde y ⚠ en el texto. */
+.live-position-stale,
+.gps-warning,
+.track-wait {
+  padding: 0.6rem 0.85rem;
+  border: 2px solid var(--warn-border);
+  border-radius: var(--radius-sm);
   background: var(--warn-bg);
   color: var(--warn);
+  font-weight: 600;
 }
 
 .live-facts dd {
@@ -767,7 +1156,7 @@ pre {
 
 @media (min-width: 800px) {
   .map-layout {
-    grid-template-columns: 200px 1fr;
+    grid-template-columns: 210px 1fr;
     align-items: start;
   }
 
@@ -781,62 +1170,66 @@ pre {
   }
 }
 
-/* Calidad de GPS (F6) */
+/* Calidad de GPS (F6): verde / amarillo / rojo frambuesa / gris, siempre con texto. */
 .gps-quality {
-  border: 1px solid var(--border);
-  border-left-width: 6px;
   border-left-color: var(--gps-color);
-  border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  --gps-color: var(--muted);
+  --gps-color: var(--neutral);
+  --gps-dot: var(--neutral);
+  --gps-bg: var(--neutral-bg);
 }
 
 .gps-high {
   --gps-color: var(--ok);
+  --gps-dot: var(--ok);
+  --gps-bg: var(--ok-bg);
 }
 
 .gps-medium {
   --gps-color: var(--gps-medium);
+  --gps-dot: var(--gps-medium-dot);
+  --gps-bg: var(--gps-medium-bg);
 }
 
 .gps-low {
   --gps-color: var(--danger);
+  --gps-dot: var(--danger);
+  --gps-bg: var(--danger-bg);
 }
 
 .gps-quality h2 {
-  font-size: 1.2rem;
-  margin: 0 0 0.25rem;
+  font-size: 1.3rem;
+  margin: 0 0 0.4rem;
 }
 
 .gps-level {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
+  padding: 0.2rem 0.85rem 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--gps-bg);
   font-weight: 700;
   font-size: 1.1rem;
   color: var(--gps-color);
 }
 
 .gps-dot {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 50%;
-  background: var(--gps-color);
+  background: var(--gps-dot);
+  border: 2px solid var(--gps-color);
   flex: none;
 }
 
 .gps-detail {
-  margin: 0.25rem 0;
+  margin: 0.4rem 0 0.25rem;
   font-weight: 600;
 }
 
 .gps-warning {
   margin: 0.5rem 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius);
-  background: var(--warn-bg);
-  color: var(--warn);
 }
 
 .gps-filtered,
@@ -848,12 +1241,14 @@ pre {
 
 .gps-refresh-error {
   color: var(--danger);
+  font-weight: 600;
 }
 
 .map-track-link {
   margin: 0.75rem 0 0;
 }
 
+/* Recorrido (F6) */
 .track-form {
   margin-top: 1rem;
 }
@@ -871,15 +1266,12 @@ pre {
 
 .track-wait {
   margin: 0.5rem 0 0;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--radius);
-  background: var(--warn-bg);
-  color: var(--warn);
 }
 
 .track-loading {
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
   padding: 1rem;
   margin-top: 1rem;
 }
@@ -894,25 +1286,31 @@ pre {
 
 .track-summary {
   margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--sky-soft);
 }
 
 .track-toggle {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   min-height: 44px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .track-toggle input {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  accent-color: var(--brand);
 }
 
+/* El mapa del recorrido se dibuja adentro (Leaflet): acá solo su marco. */
 .track-map {
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   margin: 0.5rem 0;
   z-index: 0;
 }
@@ -933,6 +1331,7 @@ pre {
   border-radius: 999px;
 }
 
+/* Iguales a los colores que usa TrackMap adentro del mapa. */
 .track-key-line {
   background: #2563eb;
 }
@@ -946,6 +1345,6 @@ pre {
 }
 
 .track-discarded li {
-  padding: 0.25rem 0;
+  padding: 0.35rem 0;
   border-bottom: 1px solid var(--border);
 }

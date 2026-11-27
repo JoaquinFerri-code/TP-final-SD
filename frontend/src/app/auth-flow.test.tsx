@@ -2,7 +2,13 @@
  * Recorrido de F2 con los datos de prueba (sin backend): registrarse, ver
  * "Mis mascotas" vacío, salir, volver a entrar, y los errores de cada formulario.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { AppHeader } from '@/components/AppHeader';
 import { SessionProvider, useHasVariant } from '@/components/SessionProvider';
 import { DEMO_USER, resetMockUsers } from '@/lib/mocks/auth';
@@ -12,7 +18,13 @@ import { LoginForm } from './login/LoginForm';
 import PetsPage from './mascotas/page';
 import { RegisterForm } from './registro/RegisterForm';
 
-const router = { replace: jest.fn(), push: jest.fn(), prefetch: jest.fn(), back: jest.fn(), refresh: jest.fn() };
+const router = {
+  replace: jest.fn(),
+  push: jest.fn(),
+  prefetch: jest.fn(),
+  back: jest.fn(),
+  refresh: jest.fn(),
+};
 let pathname = '/';
 let search = new URLSearchParams();
 
@@ -62,7 +74,10 @@ it('registrarse, ver "Mis mascotas" vacío y salir', async () => {
   type('Repetir contraseña', '12345678');
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mascotas'), WAIT);
+  await waitFor(
+    () => expect(router.replace).toHaveBeenCalledWith('/mascotas'),
+    WAIT,
+  );
   expect(getAccessToken()).toMatch(/^mock\./);
   expect(screen.getByText('Ana Pérez')).toBeTruthy(); // nombre en el encabezado (de /auth/me)
   expect(screen.getByText('gps: sí')).toBeTruthy(); // variants de /capabilities
@@ -71,11 +86,15 @@ it('registrarse, ver "Mis mascotas" vacío y salir', async () => {
   // "Mis mascotas" con la sesión recuperada del token guardado.
   pathname = '/mascotas';
   renderApp(<PetsPage />);
-  expect(await screen.findByText('Todavía no cargaste ninguna mascota.', {}, WAIT)).toBeTruthy();
+  expect(
+    await screen.findByText('Todavía no cargaste ninguna mascota.', {}, WAIT),
+  ).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
   expect(getAccessToken()).toBeNull();
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'),
+  );
   expect(screen.getByText('gps: no')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Ingresar' })).toBeTruthy();
 });
@@ -83,13 +102,34 @@ it('registrarse, ver "Mis mascotas" vacío y salir', async () => {
 it('sin sesión, "Mis mascotas" lleva al login', async () => {
   pathname = '/mascotas';
   renderApp(<PetsPage />);
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'),
+  );
 });
 
 it('login: valida en el navegador, muestra credenciales incorrectas y entra volviendo a next', async () => {
   pathname = '/login';
   search = new URLSearchParams({ next: '/mascotas/abc' });
   renderApp(<LoginForm />);
+
+  // Encabezado: el logo lleva el nombre de la app y marca la sección actual.
+  expect(
+    screen
+      .getByRole('link', { name: '¿Dónde está Patroclo?' })
+      .getAttribute('href'),
+  ).toBe('/');
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('link', { name: 'Ingresar' })
+        .getAttribute('aria-current'),
+    ).toBe('page'),
+  );
+  expect(
+    screen
+      .getByRole('link', { name: 'Crear cuenta' })
+      .getAttribute('aria-current'),
+  ).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
   expect(screen.getByText('Ingresá tu email.')).toBeTruthy();
@@ -98,12 +138,17 @@ it('login: valida en el navegador, muestra credenciales incorrectas y entra volv
   type('Email', DEMO_USER.email);
   type('Contraseña', 'clave-incorrecta');
   fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
-  expect(await screen.findByText('Email o contraseña incorrectos', {}, WAIT)).toBeTruthy();
+  expect(
+    await screen.findByText('Email o contraseña incorrectos', {}, WAIT),
+  ).toBeTruthy();
   expect(getAccessToken()).toBeNull();
 
   type('Contraseña', DEMO_USER.password);
   fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mascotas/abc'), WAIT);
+  await waitFor(
+    () => expect(router.replace).toHaveBeenCalledWith('/mascotas/abc'),
+    WAIT,
+  );
 });
 
 it('registro con email repetido muestra el error en el campo email', async () => {
@@ -116,8 +161,12 @@ it('registro con email repetido muestra el error en el campo email', async () =>
   type('Repetir contraseña', '12345678');
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-  expect(await screen.findByText('Ya hay una cuenta con este email.', {}, WAIT)).toBeTruthy();
-  expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+  expect(
+    await screen.findByText('Ya hay una cuenta con este email.', {}, WAIT),
+  ).toBeTruthy();
+  expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe(
+    'true',
+  );
   expect(getAccessToken()).toBeNull();
 });
 
@@ -126,7 +175,11 @@ it('un token rechazado por la API (401) cierra la sesión', async () => {
   pathname = '/mascotas';
   renderApp(<PetsPage />);
 
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'), WAIT);
+  await waitFor(
+    () =>
+      expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'),
+    WAIT,
+  );
   expect(getAccessToken()).toBeNull();
 });
 
@@ -145,5 +198,7 @@ it('cerrar la sesión en otra pestaña la cierra también acá', async () => {
     window.localStorage.clear();
     window.dispatchEvent(new StorageEvent('storage', { key: null }));
   });
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'));
+  await waitFor(() =>
+    expect(router.replace).toHaveBeenCalledWith('/login?next=%2Fmascotas'),
+  );
 });

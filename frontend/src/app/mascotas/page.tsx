@@ -9,12 +9,21 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import { RequireAuth } from '@/components/RequireAuth';
 import { useHasVariant } from '@/components/SessionProvider';
 import type { Page } from '@/lib/api';
+import { toneFor } from '@/lib/brand';
 import { GPS_VARIANT } from '@/lib/gpsQuality';
-import { deletePet, formatBirthDate, listPets, safePhotoUrl, speciesLabel, totalPages } from '@/lib/pets';
+import {
+  deletePet,
+  formatBirthDate,
+  listPets,
+  safePhotoUrl,
+  speciesLabel,
+  totalPages,
+} from '@/lib/pets';
 import { toApiError } from '@/lib/problem';
 import type { Pet } from '@/lib/types';
 
@@ -51,17 +60,29 @@ function PetAvatar({ pet }: { pet: Pet }) {
   );
 }
 
-function PetItem({ pet, gps, onDelete }: { pet: Pet; gps: boolean; onDelete: (pet: Pet) => void }) {
-  const details = [speciesLabel(pet.species), pet.breed].filter(Boolean).join(' · ');
+function PetItem({
+  pet,
+  gps,
+  onDelete,
+}: {
+  pet: Pet;
+  gps: boolean;
+  onDelete: (pet: Pet) => void;
+}) {
+  const details = [speciesLabel(pet.species), pet.breed]
+    .filter(Boolean)
+    .join(' · ');
   const birth = formatBirthDate(pet.birthDate);
   return (
-    <li className="pet-card">
+    <li className={`pet-card tone-${toneFor(pet.id)}`}>
       <PetAvatar pet={pet} />
       <div className="pet-info">
         <h2 className="pet-name">{pet.name}</h2>
         <p className="pet-meta">{details}</p>
         {birth && <p className="pet-meta">Nació el {birth}</p>}
-        <span className={pet.deviceId ? 'badge badge-ok' : 'badge'}>{pet.deviceId ? 'Con collar' : 'Sin collar'}</span>
+        <span className={pet.deviceId ? 'badge badge-ok' : 'badge'}>
+          {pet.deviceId ? 'Con collar' : 'Sin collar'}
+        </span>
       </div>
       <div className="pet-actions">
         <Link
@@ -164,12 +185,18 @@ function PetsContent() {
   }
 
   const pages = state.kind === 'ok' ? totalPages(state.result) : 1;
-  const total = state.kind === 'ok' ? state.result.meta?.total ?? state.result.data.length : 0;
+  const total =
+    state.kind === 'ok'
+      ? (state.result.meta?.total ?? state.result.data.length)
+      : 0;
 
   return (
     <section className="card">
       <div className="page-head">
-        <h1>Mis mascotas</h1>
+        <h1 className="title-with-icon">
+          <IconCircle icon="paw" tone="sky" />
+          Mis mascotas
+        </h1>
         <Link href="/mascotas/nueva" className="button">
           Agregar mascota
         </Link>
@@ -180,16 +207,21 @@ function PetsContent() {
       </p>
 
       {state.kind === 'loading' && <Loading label="Cargando mascotas…" />}
-      {state.kind === 'error' && <ErrorMessage error={state.error} onRetry={reload} />}
+      {state.kind === 'error' && (
+        <ErrorMessage error={state.error} onRetry={reload} />
+      )}
       {state.kind === 'ok' && state.result.data.length === 0 && (
         <div className="empty-state">
+          <IconCircle icon="paw" tone="butter" size={64} />
           <p className="empty">Todavía no cargaste ninguna mascota.</p>
-          <p className="empty">Agregá la primera para después vincularle un collar.</p>
+          <p className="empty">
+            Agregá la primera para después vincularle un collar.
+          </p>
         </div>
       )}
       {state.kind === 'ok' && state.result.data.length > 0 && (
         <>
-          <ul className="pet-list">
+          <ul className="pet-list pet-grid">
             {state.result.data.map((pet) => (
               <PetItem key={pet.id} pet={pet} gps={gps} onDelete={askDelete} />
             ))}
@@ -232,7 +264,9 @@ function PetsContent() {
         onCancel={closeDelete}
       >
         <p>Se borran sus datos y no se puede deshacer.</p>
-        {toDelete?.deviceId && <p>Su collar queda desvinculado y se puede usar con otra mascota.</p>}
+        {toDelete?.deviceId && (
+          <p>Su collar queda desvinculado y se puede usar con otra mascota.</p>
+        )}
       </ConfirmDialog>
     </section>
   );

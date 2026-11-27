@@ -17,6 +17,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import { SelectField } from '@/components/SelectField';
 import { useHasVariant } from '@/components/SessionProvider';
@@ -53,7 +54,10 @@ const RANGE_OPTIONS = [
   { value: 'custom', label: 'Elegir fechas' },
 ] as const;
 
-type PetState = { kind: 'loading' } | { kind: 'ok'; pet: Pet } | { kind: 'error'; error: unknown };
+type PetState =
+  | { kind: 'loading' }
+  | { kind: 'ok'; pet: Pet }
+  | { kind: 'error'; error: unknown };
 
 type TrackState =
   | { kind: 'idle'; cancelled?: boolean }
@@ -81,7 +85,8 @@ export function TrackScreen({ petId }: { petId: string }) {
         <BackLink />
         <h1>Recorrido</h1>
         <p className="empty">
-          El backend al que está conectada la app no ofrece la calidad de GPS, así que no hay recorrido para mostrar.
+          El backend al que está conectada la app no ofrece la calidad de GPS,
+          así que no hay recorrido para mostrar.
         </p>
       </section>
     );
@@ -95,7 +100,11 @@ function Elapsed({ startedAt }: { startedAt: number }) {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  return <p className="field-hint">Esperando hace {Math.max(0, Math.floor((now - startedAt) / 1000))} s.</p>;
+  return (
+    <p className="field-hint">
+      Esperando hace {Math.max(0, Math.floor((now - startedAt) / 1000))} s.
+    </p>
+  );
 }
 
 function TrackContent({ petId }: { petId: string }) {
@@ -153,7 +162,8 @@ function TrackContent({ petId }: { petId: string }) {
   /** Umbrales guardados: se vuelve a pedir el mismo rango para verlo clasificado de nuevo. */
   function settingsSaved(): string {
     const range = lastRange.current;
-    if (!range) return 'Umbrales guardados. Tocá "Ver recorrido" para verlo con los valores nuevos.';
+    if (!range)
+      return 'Umbrales guardados. Tocá "Ver recorrido" para verlo con los valores nuevos.';
     load(range);
     return `Umbrales guardados. Se vuelve a clasificar el recorrido del ${formatDateTime(range.from.toISOString())} al ${formatDateTime(range.to.toISOString())} con los valores nuevos.`;
   }
@@ -188,10 +198,14 @@ function TrackContent({ petId }: { petId: string }) {
     if (range) load(range);
   }
 
-  const parts = useMemo(() => (track.kind === 'ok' ? splitTrack(track.track.points) : null), [track]);
+  const parts = useMemo(
+    () => (track.kind === 'ok' ? splitTrack(track.track.points) : null),
+    [track],
+  );
 
   const selectedMs = useMemo(() => {
-    if (preset !== 'custom') return TRACK_PRESETS.find((p) => p.id === preset)?.ms ?? 0;
+    if (preset !== 'custom')
+      return TRACK_PRESETS.find((p) => p.id === preset)?.ms ?? 0;
     const ms = Date.parse(customTo) - Date.parse(customFrom);
     return Number.isFinite(ms) ? ms : 0;
   }, [preset, customFrom, customTo]);
@@ -211,7 +225,10 @@ function TrackContent({ petId }: { petId: string }) {
       <section className="card">
         <BackLink />
         <h1>Recorrido</h1>
-        <ErrorMessage error={petState.error} onRetry={notFound ? undefined : () => setPetAttempt((n) => n + 1)} />
+        <ErrorMessage
+          error={petState.error}
+          onRetry={notFound ? undefined : () => setPetAttempt((n) => n + 1)}
+        />
       </section>
     );
   }
@@ -222,8 +239,13 @@ function TrackContent({ petId }: { petId: string }) {
       <section className="card">
         <BackLink />
         <h1>Recorrido de {pet.name}</h1>
-        <p className="empty">{pet.name} no tiene collar, así que no hay recorrido para mostrar.</p>
-        <Link href={`/mascotas/${encodeURIComponent(pet.id)}/collar`} className="button">
+        <p className="empty">
+          {pet.name} no tiene collar, así que no hay recorrido para mostrar.
+        </p>
+        <Link
+          href={`/mascotas/${encodeURIComponent(pet.id)}/collar`}
+          className="button"
+        >
           Vincular un collar
         </Link>
       </section>
@@ -235,14 +257,24 @@ function TrackContent({ petId }: { petId: string }) {
   return (
     <section className="card">
       <BackLink />
-      <h1>Recorrido de {pet.name}</h1>
+      <h1 className="title-with-icon">
+        <IconCircle icon="route" tone="butter" />
+        Recorrido de {pet.name}
+      </h1>
       <p className="pet-meta">
-        La línea une las posiciones que pasaron el filtro de calidad. Las descartadas (saltos imposibles o lecturas
-        de baja calidad) se pueden ver en gris.
+        La línea une las posiciones que pasaron el filtro de calidad. Las
+        descartadas (saltos imposibles o lecturas de baja calidad) se pueden ver
+        en gris.
       </p>
 
       <form className="track-form" onSubmit={submit} noValidate>
-        <SelectField label="Rango" value={preset} options={RANGE_OPTIONS} onChange={changePreset} disabled={loading} />
+        <SelectField
+          label="Rango"
+          value={preset}
+          options={RANGE_OPTIONS}
+          onChange={changePreset}
+          disabled={loading}
+        />
         {preset === 'custom' && (
           <div className="track-custom">
             <TextField
@@ -283,40 +315,81 @@ function TrackContent({ petId }: { petId: string }) {
         <div className="track-loading">
           <Loading label="Buscando el recorrido…" />
           <p className="field-hint">
-            Del {formatDateTime(track.range.from.toISOString())} al {formatDateTime(track.range.to.toISOString())}.
+            Del {formatDateTime(track.range.from.toISOString())} al{' '}
+            {formatDateTime(track.range.to.toISOString())}.
           </p>
           <Elapsed startedAt={track.startedAt} />
-          {trackWaitHint(track.range.to.getTime() - track.range.from.getTime()) && (
-            <p className="field-hint">{trackWaitHint(track.range.to.getTime() - track.range.from.getTime())}</p>
+          {trackWaitHint(
+            track.range.to.getTime() - track.range.from.getTime(),
+          ) && (
+            <p className="field-hint">
+              {trackWaitHint(
+                track.range.to.getTime() - track.range.from.getTime(),
+              )}
+            </p>
           )}
-          <button type="button" className="button button-secondary" onClick={cancel}>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={cancel}
+          >
             Cancelar
           </button>
         </div>
       )}
 
       {track.kind === 'idle' && track.cancelled && (
-        <p className="empty">Se canceló la búsqueda. Elegí un rango y tocá &quot;Ver recorrido&quot;.</p>
+        <p className="empty">
+          Se canceló la búsqueda. Elegí un rango y tocá &quot;Ver
+          recorrido&quot;.
+        </p>
       )}
 
       {track.kind === 'error' && (
-        <TrackError error={track.error} petName={pet.name} onRetry={() => load(track.range)} />
+        <TrackError
+          error={track.error}
+          petName={pet.name}
+          onRetry={() => load(track.range)}
+        />
       )}
 
       {track.kind === 'ok' && parts && (
-        <TrackResult track={track.track} range={track.range} parts={parts} showDiscarded={showDiscarded} onToggle={setShowDiscarded} />
+        <TrackResult
+          track={track.track}
+          range={track.range}
+          parts={parts}
+          showDiscarded={showDiscarded}
+          onToggle={setShowDiscarded}
+        />
       )}
     </section>
   );
 }
 
-function TrackError({ error, petName, onRetry }: { error: unknown; petName: string; onRetry: () => void }) {
+function TrackError({
+  error,
+  petName,
+  onRetry,
+}: {
+  error: unknown;
+  petName: string;
+  onRetry: () => void;
+}) {
   const problem = toApiError(error);
   if (problem.status === 409 && problem.code === 'PET_HAS_NO_DEVICE') {
-    return <p className="empty">{petName} ya no tiene collar, así que no hay recorrido para mostrar.</p>;
+    return (
+      <p className="empty">
+        {petName} ya no tiene collar, así que no hay recorrido para mostrar.
+      </p>
+    );
   }
   // Un 400 (rango inválido) no se arregla reintentando lo mismo.
-  return <ErrorMessage error={error} onRetry={problem.status === 400 ? undefined : onRetry} />;
+  return (
+    <ErrorMessage
+      error={error}
+      onRetry={problem.status === 400 ? undefined : onRetry}
+    />
+  );
 }
 
 function TrackResult({
@@ -332,10 +405,14 @@ function TrackResult({
   showDiscarded: boolean;
   onToggle: (value: boolean) => void;
 }) {
-  const from = formatDateTime(track.from) || formatDateTime(range.from.toISOString());
+  const from =
+    formatDateTime(track.from) || formatDateTime(range.from.toISOString());
   const to = formatDateTime(track.to) || formatDateTime(range.to.toISOString());
   const { summary } = track;
-  const filteredTotal = FILTER_REASONS.reduce((n, r) => n + summary.filteredByReason[r], 0);
+  const filteredTotal = FILTER_REASONS.reduce(
+    (n, r) => n + summary.filteredByReason[r],
+    0,
+  );
 
   return (
     <section className="screen-section" aria-labelledby="track-result-title">
@@ -348,36 +425,63 @@ function TrackResult({
         <dt>Válidas</dt>
         <dd>{summary.validPoints}</dd>
         {FILTER_REASONS.map((reason) => (
-          <FragmentRow key={reason} label={REASON_LABEL[reason]} value={summary.filteredByReason[reason]} />
+          <FragmentRow
+            key={reason}
+            label={REASON_LABEL[reason]}
+            value={summary.filteredByReason[reason]}
+          />
         ))}
       </dl>
 
       {summary.totalPoints === 0 ? (
-        <p className="empty">No hay posiciones en este rango. Probá con un rango más largo.</p>
+        <p className="empty">
+          No hay posiciones en este rango. Probá con un rango más largo.
+        </p>
       ) : (
         <>
           {parts.valid.length === 0 && (
-            <p className="empty">Ninguna posición del rango pasó el filtro: no hay línea para dibujar.</p>
+            <p className="empty">
+              Ninguna posición del rango pasó el filtro: no hay línea para
+              dibujar.
+            </p>
           )}
           <label className="track-toggle">
-            <input type="checkbox" checked={showDiscarded} onChange={(e) => onToggle(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={showDiscarded}
+              onChange={(e) => onToggle(e.target.checked)}
+            />
             Mostrar descartados ({parts.discarded.length} en el mapa)
           </label>
           {summary.filteredByReason.NO_FIX > 0 && (
-            <p className="field-hint">Las lecturas sin fix no tienen posición, así que no se pueden dibujar.</p>
+            <p className="field-hint">
+              Las lecturas sin fix no tienen posición, así que no se pueden
+              dibujar.
+            </p>
           )}
-          <TrackMap valid={parts.valid} discarded={parts.discarded} showDiscarded={showDiscarded} />
+          <TrackMap
+            valid={parts.valid}
+            discarded={parts.discarded}
+            showDiscarded={showDiscarded}
+          />
           <p className="track-legend">
-            <span className="track-key track-key-line" aria-hidden="true" /> Recorrido válido
+            <span className="track-key track-key-line" aria-hidden="true" />{' '}
+            Recorrido válido
             {showDiscarded && (
               <>
-                <span className="track-key track-key-discarded" aria-hidden="true" /> Descartado (tocalo para ver el
-                motivo)
+                <span
+                  className="track-key track-key-discarded"
+                  aria-hidden="true"
+                />{' '}
+                Descartado (tocalo para ver el motivo)
               </>
             )}
           </p>
           {showDiscarded && parts.discarded.length > 0 && (
-            <section className="screen-section" aria-labelledby="discarded-title">
+            <section
+              className="screen-section"
+              aria-labelledby="discarded-title"
+            >
               <h2 id="discarded-title">Descartados</h2>
               <ul className="plain-list track-discarded">
                 {parts.discarded.slice(0, DISCARDED_LIST_MAX).map((p) => (
@@ -386,12 +490,17 @@ function TrackResult({
               </ul>
               {parts.discarded.length > DISCARDED_LIST_MAX && (
                 <p className="field-hint">
-                  Y {parts.discarded.length - DISCARDED_LIST_MAX} más (se ven en el mapa).
+                  Y {parts.discarded.length - DISCARDED_LIST_MAX} más (se ven en
+                  el mapa).
                 </p>
               )}
             </section>
           )}
-          {filteredTotal === 0 && <p className="field-hint">No se descartó ninguna lectura en este rango.</p>}
+          {filteredTotal === 0 && (
+            <p className="field-hint">
+              No se descartó ninguna lectura en este rango.
+            </p>
+          )}
         </>
       )}
     </section>

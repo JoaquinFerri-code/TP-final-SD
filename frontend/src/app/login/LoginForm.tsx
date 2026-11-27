@@ -2,11 +2,16 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { AuthBrand } from '@/components/AuthBrand';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { GuestOnly, useNextPath } from '@/components/GuestOnly';
 import { useSession } from '@/components/SessionProvider';
 import { TextField } from '@/components/TextField';
-import { splitServerErrors, validateLogin, type FieldErrors } from '@/lib/forms';
+import {
+  splitServerErrors,
+  validateLogin,
+  type FieldErrors,
+} from '@/lib/forms';
 import { ApiError, toApiError } from '@/lib/problem';
 
 const FIELDS = ['email', 'password'] as const;
@@ -36,7 +41,12 @@ export function LoginForm() {
       if (problem.status === 401) {
         // INVALID_CREDENTIALS (o el texto que use otro backend): mensaje propio y claro.
         setFormError(
-          new ApiError(401, problem.code, 'Email o contraseña incorrectos', 'Revisá los datos e intentá de nuevo.'),
+          new ApiError(
+            401,
+            problem.code,
+            'Email o contraseña incorrectos',
+            'Revisá los datos e intentá de nuevo.',
+          ),
         );
       } else if (problem.status === 400) {
         const split = splitServerErrors(problem, FIELDS);
@@ -53,6 +63,7 @@ export function LoginForm() {
   return (
     <GuestOnly>
       <section className="card auth-card">
+        <AuthBrand />
         <h1>Ingresar</h1>
         <form onSubmit={onSubmit} noValidate>
           <TextField
@@ -77,13 +88,23 @@ export function LoginForm() {
             required
           />
           {formError && <ErrorMessage error={formError} />}
-          <button type="submit" className="button button-block" disabled={submitting}>
+          <button
+            type="submit"
+            className="button button-block"
+            disabled={submitting}
+          >
             {submitting ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
         <p className="auth-switch">
           ¿No tenés cuenta?{' '}
-          <Link href={next === '/mascotas' ? '/registro' : `/registro?next=${encodeURIComponent(next)}`}>
+          <Link
+            href={
+              next === '/mascotas'
+                ? '/registro'
+                : `/registro?next=${encodeURIComponent(next)}`
+            }
+          >
             Creá una
           </Link>
         </p>

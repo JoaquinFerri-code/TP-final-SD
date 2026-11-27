@@ -16,11 +16,16 @@ import { DeviceMap, type MapZone, OvenbirdProvider } from '@ovenbird/react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import { useHasVariant } from '@/components/SessionProvider';
 import { getConfig } from '@/lib/config';
 import { GPS_VARIANT } from '@/lib/gpsQuality';
-import { embedTokenSource, listPetsWithDevice, requestEmbedToken } from '@/lib/map';
+import {
+  embedTokenSource,
+  listPetsWithDevice,
+  requestEmbedToken,
+} from '@/lib/map';
 import { toApiError } from '@/lib/problem';
 import type { EmbedToken, Pet } from '@/lib/types';
 import { GpsQualityOnly, PetLive, type ZoneUpdate } from './PetLive';
@@ -44,8 +49,15 @@ function isAbort(error: unknown): boolean {
 function NoDevices() {
   return (
     <div className="empty-state">
-      <p className="empty">Todavía no tenés ningún collar vinculado, así que no hay nada para mostrar en el mapa.</p>
-      <p className="empty">En &quot;Mis mascotas&quot;, tocá &quot;Collar&quot; en una mascota y seguí los pasos.</p>
+      <IconCircle icon="pin" tone="sky" size={64} />
+      <p className="empty">
+        Todavía no tenés ningún collar vinculado, así que no hay nada para
+        mostrar en el mapa.
+      </p>
+      <p className="empty">
+        En &quot;Mis mascotas&quot;, tocá &quot;Collar&quot; en una mascota y
+        seguí los pasos.
+      </p>
       <Link href="/mascotas" className="button">
         Vincular un collar
       </Link>
@@ -58,22 +70,39 @@ function MockNotice() {
     <div className="map-placeholder" role="note">
       <p className="live-headline">Mapa no disponible con datos de prueba</p>
       <p>
-        El mapa y el estado en vivo hablan directo con Ovenbird (con <code>@ovenbird/react</code>) y necesitan un
-        token real del backend. Para verlos, poné <code>NEXT_PUBLIC_USE_MOCKS=false</code> y levantá el backend.
+        El mapa y el estado en vivo hablan directo con Ovenbird (con{' '}
+        <code>@ovenbird/react</code>) y necesitan un token real del backend.
+        Para verlos, poné <code>NEXT_PUBLIC_USE_MOCKS=false</code> y levantá el
+        backend.
       </p>
     </div>
   );
 }
 
-function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks: boolean }) {
+function LiveMap({
+  pets,
+  token,
+  mocks,
+}: {
+  pets: Pet[];
+  token: EmbedToken;
+  mocks: boolean;
+}) {
   const gps = useHasVariant(GPS_VARIANT);
   const [selectedId, setSelectedId] = useState(pets[0].id);
   const selected = pets.find((p) => p.id === selectedId) ?? pets[0];
   const [zone, setZone] = useState<MapZone | null>(null);
   const zones = useMemo(() => (zone ? [zone] : NO_ZONES), [zone]);
   const onZone = useCallback<ZoneUpdate>((update) => setZone(update), []);
-  const petRef = { petId: selected.id, deviceId: selected.deviceId as string, petName: selected.name };
-  const deviceIds = useMemo(() => pets.map((p) => p.deviceId as string), [pets]);
+  const petRef = {
+    petId: selected.id,
+    deviceId: selected.deviceId as string,
+    petName: selected.name,
+  };
+  const deviceIds = useMemo(
+    () => pets.map((p) => p.deviceId as string),
+    [pets],
+  );
   // Estable: si cambiara, el SDK crearía otro cliente y volvería a armar el mapa.
   const getToken = useMemo(() => embedTokenSource(token), [token]);
   const { ovenbirdUrl } = getConfig();
@@ -92,13 +121,19 @@ function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks
   return (
     <div className="map-layout">
       <div className="map-side">
-        <p className="field-hint">Elegí una mascota para centrarla en el mapa.</p>
+        <p className="field-hint">
+          Elegí una mascota para centrarla en el mapa.
+        </p>
         <ul className="map-pets" aria-label="Mascotas con collar">
           {pets.map((pet) => (
             <li key={pet.id}>
               <button
                 type="button"
-                className={pet.id === selected.id ? 'map-pet map-pet-selected' : 'map-pet'}
+                className={
+                  pet.id === selected.id
+                    ? 'map-pet map-pet-selected'
+                    : 'map-pet'
+                }
                 aria-pressed={pet.id === selected.id}
                 onClick={() => select(pet.id)}
               >
@@ -109,7 +144,9 @@ function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks
         </ul>
         {gps && (
           <p className="map-track-link">
-            <Link href={`/mascotas/${encodeURIComponent(selected.id)}/recorrido`}>
+            <Link
+              href={`/mascotas/${encodeURIComponent(selected.id)}/recorrido`}
+            >
               Ver el recorrido de {selected.name}
             </Link>
           </p>
@@ -123,13 +160,15 @@ function LiveMap({ pets, token, mocks }: { pets: Pet[]; token: EmbedToken; mocks
           </>
         ) : (
           <OvenbirdProvider baseUrl={ovenbirdUrl} getToken={getToken}>
-            <DeviceMap
-              deviceIds={deviceIds}
-              followDeviceId={selected.deviceId as string}
-              height={MAP_HEIGHT}
-              onMarkerClick={selectByDevice}
-              zones={gps ? zones : undefined}
-            />
+            <div className="map-frame">
+              <DeviceMap
+                deviceIds={deviceIds}
+                followDeviceId={selected.deviceId as string}
+                height={MAP_HEIGHT}
+                onMarkerClick={selectByDevice}
+                zones={gps ? zones : undefined}
+              />
+            </div>
             <PetLive key={selected.id} pet={petRef} gps={gps} onZone={onZone} />
           </OvenbirdProvider>
         )}
@@ -146,33 +185,56 @@ export function MapScreen() {
   useEffect(() => {
     const controller = new AbortController();
     setState({ kind: 'loading' });
-    Promise.allSettled([requestEmbedToken(controller.signal), listPetsWithDevice(controller.signal)]).then(
-      ([token, pets]) => {
-        if (controller.signal.aborted) return;
-        // 409 del token = sin collares vinculados (NO_LINKED_DEVICES): no es un error.
-        if (token.status === 'rejected' && toApiError(token.reason).status === 409) {
-          setState({ kind: 'empty' });
-          return;
-        }
-        const failed = token.status === 'rejected' ? token.reason : pets.status === 'rejected' ? pets.reason : null;
-        if (failed !== null) {
-          if (!isAbort(failed)) setState({ kind: 'error', error: failed });
-          return;
-        }
-        if (token.status !== 'fulfilled' || pets.status !== 'fulfilled') return;
-        setState(pets.value.length === 0 ? { kind: 'empty' } : { kind: 'ok', pets: pets.value, token: token.value });
-      },
-    );
+    Promise.allSettled([
+      requestEmbedToken(controller.signal),
+      listPetsWithDevice(controller.signal),
+    ]).then(([token, pets]) => {
+      if (controller.signal.aborted) return;
+      // 409 del token = sin collares vinculados (NO_LINKED_DEVICES): no es un error.
+      if (
+        token.status === 'rejected' &&
+        toApiError(token.reason).status === 409
+      ) {
+        setState({ kind: 'empty' });
+        return;
+      }
+      const failed =
+        token.status === 'rejected'
+          ? token.reason
+          : pets.status === 'rejected'
+            ? pets.reason
+            : null;
+      if (failed !== null) {
+        if (!isAbort(failed)) setState({ kind: 'error', error: failed });
+        return;
+      }
+      if (token.status !== 'fulfilled' || pets.status !== 'fulfilled') return;
+      setState(
+        pets.value.length === 0
+          ? { kind: 'empty' }
+          : { kind: 'ok', pets: pets.value, token: token.value },
+      );
+    });
     return () => controller.abort();
   }, [attempt]);
 
   return (
     <section className="card">
-      <h1>Mapa</h1>
+      <h1 className="title-with-icon">
+        <IconCircle icon="pin" tone="mint" />
+        Mapa
+      </h1>
       {state.kind === 'loading' && <Loading label="Cargando el mapa…" />}
-      {state.kind === 'error' && <ErrorMessage error={state.error} onRetry={() => setAttempt((n) => n + 1)} />}
+      {state.kind === 'error' && (
+        <ErrorMessage
+          error={state.error}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      )}
       {state.kind === 'empty' && <NoDevices />}
-      {state.kind === 'ok' && <LiveMap pets={state.pets} token={state.token} mocks={mocks} />}
+      {state.kind === 'ok' && (
+        <LiveMap pets={state.pets} token={state.token} mocks={mocks} />
+      )}
     </section>
   );
 }

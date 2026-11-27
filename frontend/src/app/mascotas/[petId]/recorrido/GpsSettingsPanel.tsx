@@ -45,7 +45,9 @@ function isAbort(error: unknown): boolean {
 /** `404`/`405`/`501` sin ser `PET_NOT_FOUND`: otro backend que no implementa las rutas opcionales. */
 function isUnsupported(error: unknown): boolean {
   const problem = toApiError(error);
-  return [404, 405, 501].includes(problem.status) && problem.code !== 'PET_NOT_FOUND';
+  return (
+    [404, 405, 501].includes(problem.status) && problem.code !== 'PET_NOT_FOUND'
+  );
 }
 
 export function GpsSettingsPanel({
@@ -60,7 +62,10 @@ export function GpsSettingsPanel({
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
-  const [values, setValues] = useState<GpsSettingsValues>({ maxHdop: '', maxSpeedKmh: '' });
+  const [values, setValues] = useState<GpsSettingsValues>({
+    maxHdop: '',
+    maxSpeedKmh: '',
+  });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saveError, setSaveError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
@@ -73,7 +78,11 @@ export function GpsSettingsPanel({
       .then((settings) => setLoad({ kind: 'ok', settings }))
       .catch((error) => {
         if (isAbort(error)) return;
-        setLoad(isUnsupported(error) ? { kind: 'unsupported' } : { kind: 'error', error });
+        setLoad(
+          isUnsupported(error)
+            ? { kind: 'unsupported' }
+            : { kind: 'error', error },
+        );
       });
     return () => controller.abort();
   }, [petId, attempt]);
@@ -112,7 +121,10 @@ export function GpsSettingsPanel({
     } catch (error) {
       const problem = toApiError(error);
       if (problem.status === 400) {
-        const { fieldErrors, rest } = splitServerErrors(problem, GPS_SETTINGS_FIELDS);
+        const { fieldErrors, rest } = splitServerErrors(
+          problem,
+          GPS_SETTINGS_FIELDS,
+        );
         setErrors(fieldErrors);
         setSaveError(rest);
       } else {
@@ -130,11 +142,17 @@ export function GpsSettingsPanel({
       {load.kind === 'loading' && <Loading label="Cargando los umbrales…" />}
 
       {load.kind === 'unsupported' && (
-        <p className="field-hint">El backend al que está conectada la app no permite cambiar los umbrales del filtro.</p>
+        <p className="field-hint">
+          El backend al que está conectada la app no permite cambiar los
+          umbrales del filtro.
+        </p>
       )}
 
       {load.kind === 'error' && (
-        <ErrorMessage error={load.error} onRetry={() => setAttempt((n) => n + 1)} />
+        <ErrorMessage
+          error={load.error}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       )}
 
       {load.kind === 'ok' && !editing && (
@@ -142,7 +160,11 @@ export function GpsSettingsPanel({
           <p>{describeThresholds(load.settings)}</p>
           <p className="field-hint">{describeSettingsSource(load.settings)}</p>
           <div className="actions">
-            <button type="button" className="button button-secondary" onClick={() => startEditing(load.settings)}>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => startEditing(load.settings)}
+            >
               Cambiar umbrales
             </button>
           </div>
@@ -180,14 +202,19 @@ export function GpsSettingsPanel({
             <button type="submit" className="button" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar'}
             </button>
-            <button type="button" className="button button-secondary" onClick={() => setEditing(false)} disabled={saving}>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setEditing(false)}
+              disabled={saving}
+            >
               Cancelar
             </button>
           </div>
         </form>
       )}
 
-      <p role="status" className="field-hint">
+      <p role="status" className="notice">
         {status}
       </p>
     </section>
