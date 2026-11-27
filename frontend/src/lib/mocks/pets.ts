@@ -46,7 +46,7 @@ export function resetMockPets(): void {
 resetMockPets();
 
 /** La respuesta nunca incluye `ownerId` (igual que el backend). */
-function publicPet(stored: StoredPet): Pet {
+export function publicPet(stored: StoredPet): Pet {
   const pet: Partial<StoredPet> = { ...stored };
   delete pet.ownerId;
   return pet as Pet;
@@ -60,8 +60,30 @@ function validationError(errors: FieldError[]): Response {
   return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', errors);
 }
 
-function notFound(): Response {
+export function petNotFound(): Response {
   return problem(404, 'PET_NOT_FOUND', 'Mascota no encontrada', 'No existe una mascota con ese ID.');
+}
+
+// --- Para los collares de prueba (mocks/devices.ts): el vínculo vive en `Pet.deviceId`.
+
+/** Mascota de ese usuario, o `undefined` si no existe o es de otro. */
+export function findOwnedMockPet(petId: string, ownerId: string): StoredPet | undefined {
+  return pets.find((p) => p.id === petId && p.ownerId === ownerId);
+}
+
+/** Mascotas de ese usuario. */
+export function mockPetsOf(ownerId: string): StoredPet[] {
+  return pets.filter((p) => p.ownerId === ownerId);
+}
+
+/** Mascota (de cualquier usuario) que tiene ese collar. */
+export function mockPetWithDevice(deviceId: string): StoredPet | undefined {
+  return pets.find((p) => p.deviceId === deviceId);
+}
+
+export function setMockPetDevice(pet: StoredPet, deviceId: string | null): void {
+  pet.deviceId = deviceId;
+  pet.updatedAt = new Date().toISOString();
 }
 
 /** `name` y `species`: texto obligatorio, se recorta. */
@@ -101,7 +123,7 @@ function intParam(req: MockRequest, name: string, fallback: number, min: number,
 }
 
 function ownedPet(req: MockRequest, ownerId: string): StoredPet | undefined {
-  return pets.find((p) => p.id === req.params.petId && p.ownerId === ownerId);
+  return findOwnedMockPet(req.params.petId, ownerId);
 }
 
 export function list(req: MockRequest): Response {
@@ -148,7 +170,7 @@ export function get(req: MockRequest): Response {
   const user = userFromToken(req.token);
   if (!user) return unauthorized();
   const pet = ownedPet(req, user.id);
-  return pet ? json(200, publicPet(pet)) : notFound();
+  return pet ? json(200, publicPet(pet)) : petNotFound();
 }
 
 export function update(req: MockRequest): Response {
@@ -165,7 +187,7 @@ export function update(req: MockRequest): Response {
   if (errors.length > 0) return validationError(errors);
 
   const pet = ownedPet(req, user.id);
-  if (!pet) return notFound();
+  if (!pet) return petNotFound();
   Object.assign(pet, changes, { updatedAt: new Date().toISOString() });
   return json(200, publicPet(pet));
 }
@@ -174,7 +196,7 @@ export function remove(req: MockRequest): Response {
   const user = userFromToken(req.token);
   if (!user) return unauthorized();
   const pet = ownedPet(req, user.id);
-  if (!pet) return notFound();
+  if (!pet) return petNotFound();
   pets = pets.filter((p) => p !== pet);
   return noContent();
 }

@@ -37,3 +37,21 @@ export type Pet = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** Elemento de `GET /devices`. */
+export type Device = {
+  deviceId: string;
+  name: string;
+  /** Por ejemplo `ob.lora.unit`. */
+  productId: string;
+  online: boolean;
+  lastSeenAt: string | null;
+  /** Mascota a la que está vinculado, o `null` si está libre. */
+  petId: string | null;
+};
+
+/** Respuesta de `POST /pairing-codes`. Vale 10 minutos y una sola vez. */
+export type PairingCode = {
+  code: string;
+  expiresAt: string;
+};

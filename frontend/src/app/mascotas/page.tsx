@@ -62,6 +62,13 @@ function PetItem({ pet, onDelete }: { pet: Pet; onDelete: (pet: Pet) => void }) 
       </div>
       <div className="pet-actions">
         <Link
+          href={`/mascotas/${encodeURIComponent(pet.id)}/collar`}
+          className="button button-secondary"
+          aria-label={`Collar de ${pet.name}`}
+        >
+          Collar
+        </Link>
+        <Link
           href={`/mascotas/${encodeURIComponent(pet.id)}/editar`}
           className="button button-secondary"
           aria-label={`Editar ${pet.name}`}

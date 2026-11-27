@@ -549,3 +549,78 @@ pre {
 .dialog-actions .button {
   flex: 1 1 140px;
 }
+
+/* Collar de la mascota (F4) */
+.back-link {
+  margin: 0 0 0.5rem;
+}
+
+.screen-section {
+  margin-top: 1.5rem;
+}
+
+.screen-section h2,
+.page-head h2 {
+  font-size: 1.2rem;
+  margin: 0 0 0.5rem;
+}
+
+.page-head h2 {
+  margin: 0;
+}
+
+.screen-section > .button {
+  margin-top: 0.5rem;
+}
+
+.device-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+
+.device-card {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .device-card {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.pairing-box {
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius);
+  padding: 1rem;
+  text-align: center;
+}
+
+.pairing-caption {
+  margin: 0;
+  color: var(--muted);
+}
+
+.pairing-code {
+  margin: 0.25rem 0;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  margin: 1rem 0 0;
+  padding-left: 1.25rem;
+  text-align: left;
+}
+
+.steps li {
+  margin-bottom: 0.25rem;
+}

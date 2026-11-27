@@ -5,6 +5,7 @@
  * `path` acepta parámetros con `:nombre` (`/pets/:petId`); llegan en `req.params`.
  */
 import * as auth from './auth';
+import * as devices from './devices';
 import * as pets from './pets';
 import { json } from './responses';
 
@@ -40,6 +41,10 @@ export const handlers: MockHandler[] = [
   { method: 'GET', path: '/pets/:petId', handle: pets.get },
   { method: 'PATCH', path: '/pets/:petId', handle: pets.update },
   { method: 'DELETE', path: '/pets/:petId', handle: pets.remove },
+  { method: 'POST', path: '/pairing-codes', handle: devices.createCode },
+  { method: 'GET', path: '/devices', handle: devices.list },
+  { method: 'PUT', path: '/pets/:petId/device', handle: devices.link },
+  { method: 'DELETE', path: '/pets/:petId/device', handle: devices.unlink },
 ];
 
 /**
