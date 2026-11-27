@@ -97,7 +97,7 @@ Las pruebas no necesitan la base de datos ni Ovenbird: usan tablas en memoria (`
 
 ### Frontend
 
-Next.js 14 (App Router) + TypeScript, puerto `3000`. La app se llama **¿Dónde está Patroclo?**.
+Next.js 14 (App Router) + TypeScript, puerto `3000`. La app se llama **PATROCLO ¿Dónde está?**.
 
 1. Instalar las dependencias. `@ovenbird/react` tampoco está en npm: `package.json` lo trae desde la URL de descarga de Ovenbird.
    ```bash

@@ -1,7 +1,7 @@
 import { APP_NAME, TONES, toneFor } from './brand';
 
 it('el nombre de la app', () => {
-  expect(APP_NAME).toBe('¿Dónde está Patroclo?');
+  expect(APP_NAME).toBe('PATROCLO ¿Dónde está?');
 });
 
 it('toneFor da siempre el mismo tono para el mismo id', () => {

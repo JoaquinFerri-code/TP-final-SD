@@ -122,7 +122,7 @@ it('login: valida en el navegador, muestra credenciales incorrectas y entra volv
   expect(screen.queryByRole('banner')).toBeNull();
   expect(
     screen
-      .getByRole('link', { name: '¿Dónde está Patroclo?' })
+      .getByRole('link', { name: 'PATROCLO ¿Dónde está?' })
       .getAttribute('href'),
   ).toBe('/');
   expect(screen.getByText(AUTH_PANEL_TITLE)).toBeTruthy();
@@ -158,7 +158,7 @@ it('sin sesión, el encabezado ofrece entrar o crear cuenta y marca la sección 
   expect(screen.getByRole('banner')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: '¿Dónde está Patroclo?' })
+      .getByRole('link', { name: 'PATROCLO ¿Dónde está?' })
       .getAttribute('href'),
   ).toBe('/');
   expect(
