@@ -1,6 +1,0 @@
-# Wokwi para VS Code: indica que firmware cargar en diagram.json.
-# Generarlo antes con ./build.sh (arduino-cli, core esp32:esp32).
-[wokwi]
-version = 1
-firmware = "build/sketch.ino.merged.bin"
-elf = "build/sketch.ino.elf"
