@@ -15,7 +15,13 @@ import { json, noContent, problem } from './responses';
 
 type StoredPet = Pet & { ownerId: string };
 
-const LIMITS = { name: 100, species: 50, breed: 100, birthDate: 40, photoUrl: 2048 } as const;
+const LIMITS = {
+  name: 100,
+  species: 50,
+  breed: 100,
+  birthDate: 40,
+  photoUrl: 2048,
+} as const;
 type OptionalField = 'breed' | 'birthDate' | 'photoUrl';
 const OPTIONAL_FIELDS: OptionalField[] = ['breed', 'birthDate', 'photoUrl'];
 
@@ -23,8 +29,19 @@ const OPTIONAL_FIELDS: OptionalField[] = ['breed', 'birthDate', 'photoUrl'];
 let pets: StoredPet[] = [];
 let nextId = 1;
 
-function seed(ownerId: string, data: Omit<Pet, 'id' | 'deviceId' | 'createdAt' | 'updatedAt'>, createdAt: string): StoredPet {
-  return { id: `pet_demo_${nextId++}`, ownerId, deviceId: null, createdAt, updatedAt: createdAt, ...data };
+function seed(
+  ownerId: string,
+  data: Omit<Pet, 'id' | 'deviceId' | 'createdAt' | 'updatedAt'>,
+  createdAt: string,
+): StoredPet {
+  return {
+    id: `pet_demo_${nextId++}`,
+    ownerId,
+    deviceId: null,
+    createdAt,
+    updatedAt: createdAt,
+    ...data,
+  };
 }
 
 /** Vuelve al estado inicial (las dos mascotas del usuario demo). Lo usan las pruebas. */
@@ -33,12 +50,24 @@ export function resetMockPets(): void {
   pets = [
     seed(
       'usr_demo',
-      { name: 'Michi', species: 'cat', breed: 'Siamés', birthDate: '2020-03-15', photoUrl: null },
+      {
+        name: 'Michi',
+        species: 'cat',
+        breed: 'Siamés',
+        birthDate: '2020-03-15',
+        photoUrl: null,
+      },
       '2026-11-20T12:00:00.000Z',
     ),
     seed(
       'usr_demo',
-      { name: 'Firulais', species: 'dog', breed: 'Mestizo', birthDate: '2021-05-10', photoUrl: null },
+      {
+        name: 'Firulais',
+        species: 'dog',
+        breed: 'Mestizo',
+        birthDate: '2021-05-10',
+        photoUrl: null,
+      },
       '2026-11-21T12:00:00.000Z',
     ),
   ];
@@ -53,21 +82,37 @@ export function publicPet(stored: StoredPet): Pet {
 }
 
 function body(req: MockRequest): Record<string, unknown> {
-  return typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
+  return typeof req.body === 'object' && req.body !== null
+    ? (req.body as Record<string, unknown>)
+    : {};
 }
 
 function validationError(errors: FieldError[]): Response {
-  return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', errors);
+  return problem(
+    400,
+    'VALIDATION_ERROR',
+    'Datos inválidos',
+    'Uno o más campos no son válidos',
+    errors,
+  );
 }
 
 export function petNotFound(): Response {
-  return problem(404, 'PET_NOT_FOUND', 'Mascota no encontrada', 'No existe una mascota con ese ID.');
+  return problem(
+    404,
+    'PET_NOT_FOUND',
+    'Mascota no encontrada',
+    'No existe una mascota con ese ID.',
+  );
 }
 
 // --- Para los collares de prueba (mocks/devices.ts): el vínculo vive en `Pet.deviceId`.
 
 /** Mascota de ese usuario, o `undefined` si no existe o es de otro. */
-export function findOwnedMockPet(petId: string, ownerId: string): StoredPet | undefined {
+export function findOwnedMockPet(
+  petId: string,
+  ownerId: string,
+): StoredPet | undefined {
   return pets.find((p) => p.id === petId && p.ownerId === ownerId);
 }
 
@@ -81,13 +126,20 @@ export function mockPetWithDevice(deviceId: string): StoredPet | undefined {
   return pets.find((p) => p.deviceId === deviceId);
 }
 
-export function setMockPetDevice(pet: StoredPet, deviceId: string | null): void {
+export function setMockPetDevice(
+  pet: StoredPet,
+  deviceId: string | null,
+): void {
   pet.deviceId = deviceId;
   pet.updatedAt = new Date().toISOString();
 }
 
 /** `name` y `species`: texto obligatorio, se recorta. */
-function checkRequired(field: 'name' | 'species', value: unknown, errors: FieldError[]): string {
+function checkRequired(
+  field: 'name' | 'species',
+  value: unknown,
+  errors: FieldError[],
+): string {
   if (typeof value !== 'string') {
     errors.push({ field, message: `${field} must be a string` });
     return '';
@@ -95,12 +147,19 @@ function checkRequired(field: 'name' | 'species', value: unknown, errors: FieldE
   const text = value.trim();
   if (!text) errors.push({ field, message: `${field} should not be empty` });
   else if (text.length > LIMITS[field])
-    errors.push({ field, message: `${field} must be shorter than or equal to ${LIMITS[field]} characters` });
+    errors.push({
+      field,
+      message: `${field} must be shorter than or equal to ${LIMITS[field]} characters`,
+    });
   return text;
 }
 
 /** Opcionales: `null` o `""` → `null`; si no, texto recortado. */
-function checkOptional(field: OptionalField, value: unknown, errors: FieldError[]): string | null {
+function checkOptional(
+  field: OptionalField,
+  value: unknown,
+  errors: FieldError[],
+): string | null {
   if (value === null) return null;
   if (typeof value !== 'string') {
     errors.push({ field, message: `${field} must be a string` });
@@ -108,16 +167,29 @@ function checkOptional(field: OptionalField, value: unknown, errors: FieldError[
   }
   const text = value.trim();
   if (text.length > LIMITS[field])
-    errors.push({ field, message: `${field} must be shorter than or equal to ${LIMITS[field]} characters` });
+    errors.push({
+      field,
+      message: `${field} must be shorter than or equal to ${LIMITS[field]} characters`,
+    });
   return text || null;
 }
 
-function intParam(req: MockRequest, name: string, fallback: number, min: number, max: number, errors: FieldError[]): number {
+function intParam(
+  req: MockRequest,
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+  errors: FieldError[],
+): number {
   const raw = req.query.get(name);
   if (raw === null) return fallback;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < min || value > max) {
-    errors.push({ field: name, message: `${name} must be an integer between ${min} and ${max}` });
+    errors.push({
+      field: name,
+      message: `${name} must be an integer between ${min} and ${max}`,
+    });
   }
   return value;
 }
@@ -147,7 +219,10 @@ export function create(req: MockRequest): Response {
   const name = checkRequired('name', data.name, errors);
   const species = checkRequired('species', data.species, errors);
   const optional = Object.fromEntries(
-    OPTIONAL_FIELDS.map((f) => [f, data[f] === undefined ? null : checkOptional(f, data[f], errors)]),
+    OPTIONAL_FIELDS.map((f) => [
+      f,
+      data[f] === undefined ? null : checkOptional(f, data[f], errors),
+    ]),
   ) as Record<OptionalField, string | null>;
   if (errors.length > 0) return validationError(errors);
 
@@ -179,8 +254,10 @@ export function update(req: MockRequest): Response {
   const data = body(req);
   const errors: FieldError[] = [];
   const changes: Partial<Pet> = {};
-  if (data.name !== undefined) changes.name = checkRequired('name', data.name, errors);
-  if (data.species !== undefined) changes.species = checkRequired('species', data.species, errors);
+  if (data.name !== undefined)
+    changes.name = checkRequired('name', data.name, errors);
+  if (data.species !== undefined)
+    changes.species = checkRequired('species', data.species, errors);
   OPTIONAL_FIELDS.forEach((f) => {
     if (data[f] !== undefined) changes[f] = checkOptional(f, data[f], errors);
   });

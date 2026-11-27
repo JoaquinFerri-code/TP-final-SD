@@ -5,7 +5,13 @@
  */
 import { toApiError } from '@/lib/problem';
 
-export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorMessage({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+}) {
   const problem = toApiError(error);
   return (
     <div className="error-box" role="alert">
@@ -22,7 +28,11 @@ export function ErrorMessage({ error, onRetry }: { error: unknown; onRetry?: () 
         </ul>
       )}
       {onRetry && (
-        <button type="button" className="button button-secondary" onClick={onRetry}>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={onRetry}
+        >
           Reintentar
         </button>
       )}

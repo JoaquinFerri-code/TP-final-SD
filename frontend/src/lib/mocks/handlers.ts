@@ -47,17 +47,32 @@ export const handlers: MockHandler[] = [
   { method: 'PUT', path: '/pets/:petId/device', handle: devices.link },
   { method: 'DELETE', path: '/pets/:petId/device', handle: devices.unlink },
   { method: 'POST', path: '/embed-token', handle: devices.embedToken },
-  { method: 'GET', path: '/pets/:petId/gps-quality', handle: gpsQuality.quality },
+  {
+    method: 'GET',
+    path: '/pets/:petId/gps-quality',
+    handle: gpsQuality.quality,
+  },
   { method: 'GET', path: '/pets/:petId/gps-track', handle: gpsQuality.track },
-  { method: 'GET', path: '/pets/:petId/gps-settings', handle: gpsQuality.getSettings },
-  { method: 'PUT', path: '/pets/:petId/gps-settings', handle: gpsQuality.putSettings },
+  {
+    method: 'GET',
+    path: '/pets/:petId/gps-settings',
+    handle: gpsQuality.getSettings,
+  },
+  {
+    method: 'PUT',
+    path: '/pets/:petId/gps-settings',
+    handle: gpsQuality.putSettings,
+  },
 ];
 
 /**
  * Compara una ruta con un patrón (`/pets/:petId`). Devuelve los parámetros
  * decodificados, o `null` si no coincide.
  */
-export function matchPath(pattern: string, path: string): Record<string, string> | null {
+export function matchPath(
+  pattern: string,
+  path: string,
+): Record<string, string> | null {
   const expected = pattern.split('/');
   const actual = path.split('/');
   if (expected.length !== actual.length) return null;

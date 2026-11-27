@@ -17,7 +17,8 @@ const DELAY_MS = 300;
 
 function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(new DOMException('Pedido cancelado', 'AbortError'));
+    if (signal?.aborted)
+      return reject(new DOMException('Pedido cancelado', 'AbortError'));
     const timer = setTimeout(resolve, ms);
     signal?.addEventListener('abort', () => {
       clearTimeout(timer);
@@ -27,7 +28,10 @@ function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
 }
 
 /** @param relative ruta sin el prefijo `/api/v1`, con la query: `/pets?page=1`. */
-export async function mockFetch(relative: string, init: RequestInit = {}): Promise<Response> {
+export async function mockFetch(
+  relative: string,
+  init: RequestInit = {},
+): Promise<Response> {
   await wait(DELAY_MS, init.signal);
 
   const url = new URL(relative, 'http://mock.local');
@@ -40,7 +44,12 @@ export async function mockFetch(relative: string, init: RequestInit = {}): Promi
     try {
       body = JSON.parse(init.body);
     } catch {
-      return problem(400, 'INVALID_JSON', 'JSON inválido', 'El cuerpo del pedido no es JSON válido.');
+      return problem(
+        400,
+        'INVALID_JSON',
+        'JSON inválido',
+        'El cuerpo del pedido no es JSON válido.',
+      );
     }
   }
 
@@ -57,5 +66,10 @@ export async function mockFetch(relative: string, init: RequestInit = {}): Promi
       token: auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : null,
     });
   }
-  return problem(404, 'NOT_FOUND', 'No encontrado', `No existe la ruta ${method} ${url.pathname}.`);
+  return problem(
+    404,
+    'NOT_FOUND',
+    'No encontrado',
+    `No existe la ruta ${method} ${url.pathname}.`,
+  );
 }

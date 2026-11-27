@@ -40,20 +40,36 @@ function finiteOrNull(value: unknown): number | null {
 
 /** Respuesta con tipos seguros: un campo raro de otro backend no rompe la pantalla. */
 export function normalizeGpsSettings(body: unknown): GpsSettings {
-  const b = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const b =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)
+      : {};
   return {
     maxHdop: finiteOrNull(b.maxHdop),
     maxSpeedKmh: finiteOrNull(b.maxSpeedKmh),
-    updatedAt: typeof b.updatedAt === 'string' && !Number.isNaN(Date.parse(b.updatedAt)) ? b.updatedAt : null,
+    updatedAt:
+      typeof b.updatedAt === 'string' && !Number.isNaN(Date.parse(b.updatedAt))
+        ? b.updatedAt
+        : null,
   };
 }
 
-export async function getGpsSettings(petId: string, signal?: AbortSignal): Promise<GpsSettings> {
-  return normalizeGpsSettings(await api.get<unknown>(settingsPath(petId), { signal }));
+export async function getGpsSettings(
+  petId: string,
+  signal?: AbortSignal,
+): Promise<GpsSettings> {
+  return normalizeGpsSettings(
+    await api.get<unknown>(settingsPath(petId), { signal }),
+  );
 }
 
-export async function updateGpsSettings(petId: string, body: GpsSettingsBody): Promise<GpsSettings> {
-  return normalizeGpsSettings(await api.put<unknown>(settingsPath(petId), body));
+export async function updateGpsSettings(
+  petId: string,
+  body: GpsSettingsBody,
+): Promise<GpsSettings> {
+  return normalizeGpsSettings(
+    await api.put<unknown>(settingsPath(petId), body),
+  );
 }
 
 /** "2,5" o "2.5" → 2.5. Texto vacío, letras o notación científica → `null`. */
@@ -69,7 +85,10 @@ export function formatThreshold(value: number | null): string {
 }
 
 export function settingsToValues(settings: GpsSettings): GpsSettingsValues {
-  return { maxHdop: formatThreshold(settings.maxHdop), maxSpeedKmh: formatThreshold(settings.maxSpeedKmh) };
+  return {
+    maxHdop: formatThreshold(settings.maxHdop),
+    maxSpeedKmh: formatThreshold(settings.maxSpeedKmh),
+  };
 }
 
 /**
@@ -77,7 +96,10 @@ export function settingsToValues(settings: GpsSettings): GpsSettingsValues {
  * 5–150, extremos incluidos). Devuelve el cuerpo del `PUT` (los dos campos) o los
  * errores de cada campo.
  */
-export function validateGpsSettingsForm(values: GpsSettingsValues): { body: GpsSettingsBody | null; errors: FieldErrors } {
+export function validateGpsSettingsForm(values: GpsSettingsValues): {
+  body: GpsSettingsBody | null;
+  errors: FieldErrors;
+} {
   const errors: FieldErrors = {};
   const body: Partial<GpsSettingsBody> = {};
   for (const field of GPS_SETTINGS_FIELDS) {
@@ -85,22 +107,31 @@ export function validateGpsSettingsForm(values: GpsSettingsValues): { body: GpsS
     const raw = values[field].trim();
     const value = parseDecimal(raw);
     if (!raw) errors[field] = `Ingresá un número entre ${min} y ${max}.`;
-    else if (value === null) errors[field] = 'Tiene que ser un número, por ejemplo 2,5.';
-    else if (value < min || value > max) errors[field] = `Tiene que estar entre ${min} y ${max}.`;
+    else if (value === null)
+      errors[field] = 'Tiene que ser un número, por ejemplo 2,5.';
+    else if (value < min || value > max)
+      errors[field] = `Tiene que estar entre ${min} y ${max}.`;
     else body[field] = value;
   }
-  return Object.keys(errors).length > 0 ? { body: null, errors } : { body: body as GpsSettingsBody, errors };
+  return Object.keys(errors).length > 0
+    ? { body: null, errors }
+    : { body: body as GpsSettingsBody, errors };
 }
 
 /** "HDOP máximo 5 · Velocidad máxima 60 km/h" (o "sin dato" si otro backend no lo manda). */
 export function describeThresholds(settings: GpsSettings): string {
-  const hdop = settings.maxHdop === null ? 'sin dato' : formatThreshold(settings.maxHdop);
-  const speed = settings.maxSpeedKmh === null ? 'sin dato' : `${formatThreshold(settings.maxSpeedKmh)} km/h`;
+  const hdop =
+    settings.maxHdop === null ? 'sin dato' : formatThreshold(settings.maxHdop);
+  const speed =
+    settings.maxSpeedKmh === null
+      ? 'sin dato'
+      : `${formatThreshold(settings.maxSpeedKmh)} km/h`;
   return `HDOP máximo ${hdop} · Velocidad máxima ${speed}`;
 }
 
 /** De dónde salen los umbrales: los del servidor (`updatedAt: null`) o los cambiados. */
 export function describeSettingsSource(settings: GpsSettings): string {
-  if (settings.updatedAt === null) return 'Son los valores por defecto del servidor: esta mascota todavía no los cambió.';
+  if (settings.updatedAt === null)
+    return 'Son los valores por defecto del servidor: esta mascota todavía no los cambió.';
   return `Cambiados el ${formatDateTime(settings.updatedAt)}.`;
 }

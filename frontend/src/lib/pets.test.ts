@@ -34,7 +34,10 @@ const PET: Pet = {
   updatedAt: '2026-11-20T12:00:00.000Z',
 };
 
-const form = (values: Partial<PetFormValues>): PetFormValues => ({ ...EMPTY_PET_FORM, ...values });
+const form = (values: Partial<PetFormValues>): PetFormValues => ({
+  ...EMPTY_PET_FORM,
+  ...values,
+});
 
 describe('llamadas a la API', () => {
   let fetchMock: jest.Mock;
@@ -42,7 +45,11 @@ describe('llamadas a la API', () => {
   beforeEach(() => {
     process.env.NEXT_PUBLIC_API_URL = API;
     process.env.NEXT_PUBLIC_USE_MOCKS = 'false';
-    fetchMock = jest.fn().mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })));
+    fetchMock = jest
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
+      );
     global.fetch = fetchMock as unknown as typeof fetch;
     clearSession();
     setAccessToken('tok');
@@ -93,8 +100,12 @@ describe('textos para mostrar', () => {
   });
 
   it('safePhotoUrl solo acepta http y https', () => {
-    expect(safePhotoUrl('https://example.com/a.jpg')).toBe('https://example.com/a.jpg');
-    expect(safePhotoUrl('http://example.com/a.jpg')).toBe('http://example.com/a.jpg');
+    expect(safePhotoUrl('https://example.com/a.jpg')).toBe(
+      'https://example.com/a.jpg',
+    );
+    expect(safePhotoUrl('http://example.com/a.jpg')).toBe(
+      'http://example.com/a.jpg',
+    );
     expect(safePhotoUrl('javascript:alert(1)')).toBeNull();
     expect(safePhotoUrl('data:image/png;base64,AAA')).toBeNull();
     expect(safePhotoUrl('no es una url')).toBeNull();
@@ -102,9 +113,15 @@ describe('textos para mostrar', () => {
   });
 
   it('totalPages: al menos 1 y redondea para arriba; tolera meta incompleto', () => {
-    expect(totalPages({ data: [], meta: { page: 1, limit: 20, total: 0 } })).toBe(1);
-    expect(totalPages({ data: [], meta: { page: 1, limit: 20, total: 20 } })).toBe(1);
-    expect(totalPages({ data: [], meta: { page: 1, limit: 20, total: 21 } })).toBe(2);
+    expect(
+      totalPages({ data: [], meta: { page: 1, limit: 20, total: 0 } }),
+    ).toBe(1);
+    expect(
+      totalPages({ data: [], meta: { page: 1, limit: 20, total: 20 } }),
+    ).toBe(1);
+    expect(
+      totalPages({ data: [], meta: { page: 1, limit: 20, total: 21 } }),
+    ).toBe(2);
     expect(totalPages({ data: [] } as never)).toBe(1);
   });
 });
@@ -118,7 +135,9 @@ describe('formulario', () => {
   });
 
   it('petToForm convierte los null en texto vacío', () => {
-    expect(petToForm({ ...PET, breed: null, birthDate: null, photoUrl: null })).toEqual({
+    expect(
+      petToForm({ ...PET, breed: null, birthDate: null, photoUrl: null }),
+    ).toEqual({
       name: 'Firulais',
       species: 'dog',
       breed: '',
@@ -136,37 +155,85 @@ describe('formulario', () => {
       name: 'Ingresá el nombre.',
       species: 'Elegí la especie.',
     });
-    expect(validatePetForm(form({ name: 'Firulais', species: 'dog' }), '2026-11-26')).toEqual({});
+    expect(
+      validatePetForm(form({ name: 'Firulais', species: 'dog' }), '2026-11-26'),
+    ).toEqual({});
   });
 
   it('validatePetForm: largos, fecha y URL de la foto', () => {
     const errors = validatePetForm(
-      form({ name: 'x'.repeat(101), species: 'dog', breed: 'y'.repeat(101), birthDate: '2026-11-27', photoUrl: 'ftp://x' }),
+      form({
+        name: 'x'.repeat(101),
+        species: 'dog',
+        breed: 'y'.repeat(101),
+        birthDate: '2026-11-27',
+        photoUrl: 'ftp://x',
+      }),
       '2026-11-26',
     );
-    expect(Object.keys(errors).sort()).toEqual(['birthDate', 'breed', 'name', 'photoUrl']);
+    expect(Object.keys(errors).sort()).toEqual([
+      'birthDate',
+      'breed',
+      'name',
+      'photoUrl',
+    ]);
     expect(errors.birthDate).toBe('La fecha no puede ser futura.');
-    expect(validatePetForm(form({ name: 'A', species: 'dog', birthDate: '2026-11-26' }), '2026-11-26')).toEqual({});
-    expect(validatePetForm(form({ name: 'A', species: 'dog', birthDate: '10/05/2021' }), '2026-11-26')).toEqual({
+    expect(
+      validatePetForm(
+        form({ name: 'A', species: 'dog', birthDate: '2026-11-26' }),
+        '2026-11-26',
+      ),
+    ).toEqual({});
+    expect(
+      validatePetForm(
+        form({ name: 'A', species: 'dog', birthDate: '10/05/2021' }),
+        '2026-11-26',
+      ),
+    ).toEqual({
       birthDate: 'La fecha no es válida.',
     });
   });
 
   it('createPetBody recorta y no manda los opcionales vacíos', () => {
-    expect(createPetBody(form({ name: '  Michi ', species: 'cat', breed: '  ' }))).toEqual({
+    expect(
+      createPetBody(form({ name: '  Michi ', species: 'cat', breed: '  ' })),
+    ).toEqual({
       name: 'Michi',
       species: 'cat',
     });
     expect(
-      createPetBody(form({ name: 'A', species: 'dog', breed: 'B', birthDate: '2020-01-01', photoUrl: 'https://x.y/z' })),
-    ).toEqual({ name: 'A', species: 'dog', breed: 'B', birthDate: '2020-01-01', photoUrl: 'https://x.y/z' });
+      createPetBody(
+        form({
+          name: 'A',
+          species: 'dog',
+          breed: 'B',
+          birthDate: '2020-01-01',
+          photoUrl: 'https://x.y/z',
+        }),
+      ),
+    ).toEqual({
+      name: 'A',
+      species: 'dog',
+      breed: 'B',
+      birthDate: '2020-01-01',
+      photoUrl: 'https://x.y/z',
+    });
   });
 
   it('updatePetBody manda solo lo que cambió; un opcional vaciado va como null', () => {
     const initial = petToForm(PET);
     expect(updatePetBody(initial, { ...initial })).toEqual({});
-    expect(updatePetBody(initial, { ...initial, name: ' Firulais ' })).toEqual({}); // solo espacios
-    expect(updatePetBody(initial, { ...initial, name: 'Fido', breed: '', photoUrl: '' })).toEqual({
+    expect(updatePetBody(initial, { ...initial, name: ' Firulais ' })).toEqual(
+      {},
+    ); // solo espacios
+    expect(
+      updatePetBody(initial, {
+        ...initial,
+        name: 'Fido',
+        breed: '',
+        photoUrl: '',
+      }),
+    ).toEqual({
       name: 'Fido',
       breed: null,
       photoUrl: null,
@@ -176,6 +243,8 @@ describe('formulario', () => {
   it('updatePetBody no pisa una fecha que el formulario no podía mostrar', () => {
     const initial = petToForm({ ...PET, birthDate: 'mayo 2021' });
     expect(initial.birthDate).toBe('');
-    expect(updatePetBody(initial, { ...initial, name: 'Otro' })).toEqual({ name: 'Otro' });
+    expect(updatePetBody(initial, { ...initial, name: 'Otro' })).toEqual({
+      name: 'Otro',
+    });
   });
 });

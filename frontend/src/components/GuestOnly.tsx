@@ -24,6 +24,7 @@ export function GuestOnly({ children }: { children: React.ReactNode }) {
     if (session.status === 'authenticated') router.replace(next);
   }, [session.status, router, next]);
 
-  if (session.status === 'loading' || session.status === 'authenticated') return <Loading />;
+  if (session.status === 'loading' || session.status === 'authenticated')
+    return <Loading />;
   return <>{children}</>;
 }

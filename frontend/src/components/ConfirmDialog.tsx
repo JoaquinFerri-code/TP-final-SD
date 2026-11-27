@@ -49,7 +49,10 @@ export function ConfirmDialog({
   // Foco al abrir y vuelta al elemento anterior al cerrar.
   useEffect(() => {
     if (!open) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     cancelRef.current?.focus();
     return () => previous?.focus();
   }, [open]);
@@ -64,7 +67,9 @@ export function ConfirmDialog({
     }
     if (event.key !== 'Tab' || !dialogRef.current) return;
     const focusable = Array.from(
-      dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'),
+      dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      ),
     );
     if (focusable.length === 0) return;
     const first = focusable[0];
@@ -102,9 +107,17 @@ export function ConfirmDialog({
             {children}
           </div>
         )}
-        {error !== undefined && error !== null && <ErrorMessage error={error} />}
+        {error !== undefined && error !== null && (
+          <ErrorMessage error={error} />
+        )}
         <div className="dialog-actions">
-          <button ref={cancelRef} type="button" className="button button-secondary" onClick={onCancel} disabled={busy}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="button button-secondary"
+            onClick={onCancel}
+            disabled={busy}
+          >
             {cancelLabel}
           </button>
           <button

@@ -10,7 +10,12 @@ import type { Pet } from './types';
 export const PETS_PAGE_SIZE = 20;
 
 /** Largos máximos de los campos (los de nuestro backend; el acuerdo no los define). */
-export const PET_LIMITS = { name: 100, species: 50, breed: 100, photoUrl: 2048 } as const;
+export const PET_LIMITS = {
+  name: 100,
+  species: 50,
+  breed: 100,
+  photoUrl: 2048,
+} as const;
 
 /** Especies del acuerdo. Puede llegar cualquier otro texto (el acuerdo pide tolerancia). */
 export const SPECIES_OPTIONS = [
@@ -47,8 +52,14 @@ function petPath(petId: string): string {
   return `/pets/${encodeURIComponent(petId)}`;
 }
 
-export function listPets(page: number, signal?: AbortSignal): Promise<Page<Pet>> {
-  return api.get<Page<Pet>>('/pets', { query: { page, limit: PETS_PAGE_SIZE }, signal });
+export function listPets(
+  page: number,
+  signal?: AbortSignal,
+): Promise<Page<Pet>> {
+  return api.get<Page<Pet>>('/pets', {
+    query: { page, limit: PETS_PAGE_SIZE },
+    signal,
+  });
 }
 
 export function getPet(petId: string, signal?: AbortSignal): Promise<Pet> {
@@ -88,9 +99,21 @@ export type PetFormValues = {
   photoUrl: string;
 };
 
-export const PET_FORM_FIELDS = ['name', 'species', 'breed', 'birthDate', 'photoUrl'] as const;
+export const PET_FORM_FIELDS = [
+  'name',
+  'species',
+  'breed',
+  'birthDate',
+  'photoUrl',
+] as const;
 
-export const EMPTY_PET_FORM: PetFormValues = { name: '', species: '', breed: '', birthDate: '', photoUrl: '' };
+export const EMPTY_PET_FORM: PetFormValues = {
+  name: '',
+  species: '',
+  breed: '',
+  birthDate: '',
+  photoUrl: '',
+};
 
 const DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})/;
 
@@ -104,7 +127,9 @@ export function toDateInput(value: string | null | undefined): string {
 }
 
 /** Fecha de nacimiento para mostrar: `dd/mm/aaaa`, o el texto tal como llegó. */
-export function formatBirthDate(value: string | null | undefined): string | null {
+export function formatBirthDate(
+  value: string | null | undefined,
+): string | null {
   if (!value) return null;
   const match = DATE_PREFIX.exec(value);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
@@ -115,7 +140,9 @@ export function safePhotoUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+    return url.protocol === 'http:' || url.protocol === 'https:'
+      ? url.href
+      : null;
   } catch {
     return null;
   }
@@ -137,33 +164,45 @@ export function todayInput(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-export function validatePetForm(values: PetFormValues, today = todayInput()): FieldErrors {
+export function validatePetForm(
+  values: PetFormValues,
+  today = todayInput(),
+): FieldErrors {
   const errors: FieldErrors = {};
   const name = values.name.trim();
   if (!name) errors.name = 'Ingresá el nombre.';
-  else if (name.length > PET_LIMITS.name) errors.name = `Como máximo ${PET_LIMITS.name} caracteres.`;
+  else if (name.length > PET_LIMITS.name)
+    errors.name = `Como máximo ${PET_LIMITS.name} caracteres.`;
 
   if (!values.species.trim()) errors.species = 'Elegí la especie.';
 
-  if (values.breed.trim().length > PET_LIMITS.breed) errors.breed = `Como máximo ${PET_LIMITS.breed} caracteres.`;
+  if (values.breed.trim().length > PET_LIMITS.breed)
+    errors.breed = `Como máximo ${PET_LIMITS.breed} caracteres.`;
 
   const birthDate = values.birthDate.trim();
   if (birthDate) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) errors.birthDate = 'La fecha no es válida.';
-    else if (birthDate > today) errors.birthDate = 'La fecha no puede ser futura.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate))
+      errors.birthDate = 'La fecha no es válida.';
+    else if (birthDate > today)
+      errors.birthDate = 'La fecha no puede ser futura.';
   }
 
   const photoUrl = values.photoUrl.trim();
   if (photoUrl) {
-    if (photoUrl.length > PET_LIMITS.photoUrl) errors.photoUrl = `Como máximo ${PET_LIMITS.photoUrl} caracteres.`;
-    else if (!safePhotoUrl(photoUrl)) errors.photoUrl = 'Tiene que ser una dirección http:// o https://.';
+    if (photoUrl.length > PET_LIMITS.photoUrl)
+      errors.photoUrl = `Como máximo ${PET_LIMITS.photoUrl} caracteres.`;
+    else if (!safePhotoUrl(photoUrl))
+      errors.photoUrl = 'Tiene que ser una dirección http:// o https://.';
   }
   return errors;
 }
 
 /** Cuerpo de `POST /pets`: textos recortados; los opcionales vacíos no se mandan. */
 export function createPetBody(values: PetFormValues): CreatePetBody {
-  const body: CreatePetBody = { name: values.name.trim(), species: values.species.trim() };
+  const body: CreatePetBody = {
+    name: values.name.trim(),
+    species: values.species.trim(),
+  };
   const breed = values.breed.trim();
   const birthDate = values.birthDate.trim();
   const photoUrl = values.photoUrl.trim();
@@ -179,9 +218,13 @@ export function createPetBody(values: PetFormValues): CreatePetBody {
  * Así un dato que el formulario no puede mostrar (por ejemplo, una fecha en otro
  * formato) no se pisa si no se toca. `{}` = no hay cambios.
  */
-export function updatePetBody(initial: PetFormValues, values: PetFormValues): UpdatePetBody {
+export function updatePetBody(
+  initial: PetFormValues,
+  values: PetFormValues,
+): UpdatePetBody {
   const body: UpdatePetBody = {};
-  const changed = (field: keyof PetFormValues) => values[field].trim() !== initial[field].trim();
+  const changed = (field: keyof PetFormValues) =>
+    values[field].trim() !== initial[field].trim();
   if (changed('name')) body.name = values.name.trim();
   if (changed('species')) body.species = values.species.trim();
   if (changed('breed')) body.breed = values.breed.trim() || null;

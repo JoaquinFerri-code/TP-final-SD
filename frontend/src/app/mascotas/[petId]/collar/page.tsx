@@ -2,7 +2,11 @@
 import { RequireAuth } from '@/components/RequireAuth';
 import { PetDeviceScreen } from './PetDeviceScreen';
 
-export default function PetDevicePage({ params }: { params: { petId: string } }) {
+export default function PetDevicePage({
+  params,
+}: {
+  params: { petId: string };
+}) {
   return (
     <RequireAuth>
       <PetDeviceScreen petId={params.petId} />

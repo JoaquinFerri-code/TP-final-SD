@@ -5,7 +5,10 @@ import { useId } from 'react';
 
 type Option = { value: string; label: string };
 
-type Props = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'value'> & {
+type Props = Omit<
+  React.SelectHTMLAttributes<HTMLSelectElement>,
+  'onChange' | 'value'
+> & {
   label: string;
   value: string;
   options: readonly Option[];
@@ -16,7 +19,17 @@ type Props = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'v
   hint?: string;
 };
 
-export function SelectField({ label, value, options, onChange, placeholder, error, hint, id, ...select }: Props) {
+export function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder,
+  error,
+  hint,
+  id,
+  ...select
+}: Props) {
   const autoId = useId();
   const selectId = id ?? autoId;
   const hintId = hint ? `${selectId}-hint` : undefined;

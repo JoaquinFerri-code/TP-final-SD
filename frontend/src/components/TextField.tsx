@@ -4,7 +4,10 @@
  */
 import { useId } from 'react';
 
-type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & {
+type Props = Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  'onChange' | 'value'
+> & {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -12,7 +15,15 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'val
   hint?: string;
 };
 
-export function TextField({ label, value, onChange, error, hint, id, ...input }: Props) {
+export function TextField({
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+  id,
+  ...input
+}: Props) {
   const autoId = useId();
   const inputId = id ?? autoId;
   const hintId = hint ? `${inputId}-hint` : undefined;

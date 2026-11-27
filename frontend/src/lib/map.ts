@@ -36,13 +36,22 @@ export function requestEmbedToken(signal?: AbortSignal): Promise<EmbedToken> {
 export async function listPetsWithDevice(signal?: AbortSignal): Promise<Pet[]> {
   const all: Pet[] = [];
   for (let page = 1; page <= MAP_PETS_MAX_PAGES; page++) {
-    const result = await api.get<Page<Pet>>('/pets', { query: { page, limit: MAP_PETS_PAGE_SIZE }, signal });
+    const result = await api.get<Page<Pet>>('/pets', {
+      query: { page, limit: MAP_PETS_PAGE_SIZE },
+      signal,
+    });
     const data = Array.isArray(result?.data) ? result.data : [];
     all.push(...data);
     const total = Number(result?.meta?.total);
-    if (data.length < MAP_PETS_PAGE_SIZE || (Number.isFinite(total) && all.length >= total)) break;
+    if (
+      data.length < MAP_PETS_PAGE_SIZE ||
+      (Number.isFinite(total) && all.length >= total)
+    )
+      break;
   }
-  return all.filter((pet) => typeof pet.deviceId === 'string' && pet.deviceId !== '');
+  return all.filter(
+    (pet) => typeof pet.deviceId === 'string' && pet.deviceId !== '',
+  );
 }
 
 /**
@@ -50,7 +59,9 @@ export async function listPetsWithDevice(signal?: AbortSignal): Promise<Pet[]> {
  * el usuario tiene collares; ese se entrega en la primera llamada. Las siguientes
  * (vencimiento o `401` de Ovenbird) siempre piden uno nuevo al backend.
  */
-export function embedTokenSource(first: EmbedToken | null): () => Promise<string> {
+export function embedTokenSource(
+  first: EmbedToken | null,
+): () => Promise<string> {
   let pending = first?.token ?? null;
   return async () => {
     if (pending) {
@@ -79,11 +90,15 @@ export type LastLocation = {
 export function readLocation(dps: Dps | undefined): LastLocation | null {
   const dp = dps?.location;
   if (!dp) return null;
-  const value = (typeof dp.value === 'object' && dp.value !== null ? dp.value : {}) as Record<string, unknown>;
+  const value = (
+    typeof dp.value === 'object' && dp.value !== null ? dp.value : {}
+  ) as Record<string, unknown>;
   const fix = typeof value.fix === 'string' ? value.fix.toLowerCase() : null;
   const hasPosition =
-    typeof value.lat === 'number' && Number.isFinite(value.lat) &&
-    typeof value.lon === 'number' && Number.isFinite(value.lon) &&
+    typeof value.lat === 'number' &&
+    Number.isFinite(value.lat) &&
+    typeof value.lon === 'number' &&
+    Number.isFinite(value.lon) &&
     fix !== 'none';
   return {
     lat: hasPosition ? (value.lat as number) : null,
@@ -167,7 +182,9 @@ export function describeLiveStatus(
     position = `La última lectura${locationAgo ? ` (${locationAgo})` : ''} llegó sin posición GPS: el mapa muestra la anterior.`;
     positionStale = true;
   } else {
-    position = locationAgo ? `Última posición ${locationAgo}` : 'Última posición sin hora';
+    position = locationAgo
+      ? `Última posición ${locationAgo}`
+      : 'Última posición sin hora';
     positionStale = old;
   }
 
@@ -185,7 +202,8 @@ export function describeLiveStatus(
     return {
       tone: 'bad',
       title: 'Collar sin señal',
-      detail: 'La unidad está en línea, pero no recibe datos del collar. La posición del mapa es la última que llegó.',
+      detail:
+        'La unidad está en línea, pero no recibe datos del collar. La posición del mapa es la última que llegó.',
       position,
       positionStale,
       lastSeen,
@@ -205,7 +223,8 @@ export function describeLiveStatus(
     return {
       tone: 'warn',
       title: 'En línea, sin posición reciente',
-      detail: 'El collar y la unidad están conectados, pero no llegan posiciones nuevas.',
+      detail:
+        'El collar y la unidad están conectados, pero no llegan posiciones nuevas.',
       position,
       positionStale,
       lastSeen,
@@ -226,7 +245,8 @@ export function describeLiveStatus(
  * o "Failed to fetch") convertido en un mensaje para el usuario.
  */
 export function liveStatusError(error: unknown): ApiError {
-  const reason = error instanceof Error && error.message ? ` (${error.message})` : '';
+  const reason =
+    error instanceof Error && error.message ? ` (${error.message})` : '';
   return new ApiError(
     0,
     'OVENBIRD_STATUS_ERROR',

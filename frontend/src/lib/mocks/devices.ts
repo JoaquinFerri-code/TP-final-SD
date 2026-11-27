@@ -27,7 +27,10 @@ import { json, noContent, problem } from './responses';
 const CODE_VALIDITY_MS = 10 * 60 * 1000;
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
-type StoredDevice = Omit<Device, 'petId'> & { createdAt: number; virtual: boolean };
+type StoredDevice = Omit<Device, 'petId'> & {
+  createdAt: number;
+  virtual: boolean;
+};
 type StoredCode = { userId: string; expiresAt: number };
 
 let devices: StoredDevice[] = [];
@@ -39,7 +42,9 @@ let pairingDelayMs = 3000;
 export const MOCK_VIRTUAL_DEVICE_ID = 'virtual-0001';
 
 /** Vuelve al estado inicial: solo el dispositivo virtual, sin códigos. Lo usan las pruebas. */
-export function resetMockDevices(options: { pairingDelayMs?: number } = {}): void {
+export function resetMockDevices(
+  options: { pairingDelayMs?: number } = {},
+): void {
   pairingDelayMs = options.pairingDelayMs ?? 3000;
   nextId = 1;
   codes = [];
@@ -69,10 +74,17 @@ function toDevice(stored: StoredDevice): Device {
 }
 
 /** Apareció en Ovenbird (no es futuro) durante la vigencia de algún código del usuario. */
-function pairedByUser(device: StoredDevice, userId: string, now: number): boolean {
+function pairedByUser(
+  device: StoredDevice,
+  userId: string,
+  now: number,
+): boolean {
   if (device.createdAt > now) return false;
   return codes.some(
-    (c) => c.userId === userId && device.createdAt >= c.expiresAt - CODE_VALIDITY_MS && device.createdAt <= c.expiresAt,
+    (c) =>
+      c.userId === userId &&
+      device.createdAt >= c.expiresAt - CODE_VALIDITY_MS &&
+      device.createdAt <= c.expiresAt,
   );
 }
 
@@ -96,10 +108,23 @@ export function createCode(req: MockRequest): Response {
   const user = userFromToken(req.token);
   if (!user) return unauthorized();
   const label = (req.body as { label?: unknown } | undefined)?.label;
-  if (label !== undefined && label !== null && (typeof label !== 'string' || label.trim().length > 100)) {
-    return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', [
-      { field: 'label', message: 'label must be shorter than or equal to 100 characters' },
-    ]);
+  if (
+    label !== undefined &&
+    label !== null &&
+    (typeof label !== 'string' || label.trim().length > 100)
+  ) {
+    return problem(
+      400,
+      'VALIDATION_ERROR',
+      'Datos inválidos',
+      'Uno o más campos no son válidos',
+      [
+        {
+          field: 'label',
+          message: 'label must be shorter than or equal to 100 characters',
+        },
+      ],
+    );
   }
   const now = Date.now();
   const expiresAt = now + CODE_VALIDITY_MS;
@@ -108,14 +133,20 @@ export function createCode(req: MockRequest): Response {
   const n = nextId++;
   devices.push({
     deviceId: `mock-collar-${n}`,
-    name: typeof label === 'string' && label.trim() ? label.trim() : `Collar nuevo ${n}`,
+    name:
+      typeof label === 'string' && label.trim()
+        ? label.trim()
+        : `Collar nuevo ${n}`,
     productId: 'ob.lora.unit',
     online: true,
     lastSeenAt: new Date(now + pairingDelayMs).toISOString(),
     createdAt: now + pairingDelayMs,
     virtual: false,
   });
-  return json(201, { code: randomCode(), expiresAt: new Date(expiresAt).toISOString() });
+  return json(201, {
+    code: randomCode(),
+    expiresAt: new Date(expiresAt).toISOString(),
+  });
 }
 
 export function list(req: MockRequest): Response {
@@ -124,18 +155,39 @@ export function list(req: MockRequest): Response {
   const errors: FieldError[] = [];
   const page = Number(req.query.get('page') ?? 1);
   const limit = Number(req.query.get('limit') ?? 20);
-  if (!Number.isInteger(page) || page < 1) errors.push({ field: 'page', message: 'page must not be less than 1' });
+  if (!Number.isInteger(page) || page < 1)
+    errors.push({ field: 'page', message: 'page must not be less than 1' });
   if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-    errors.push({ field: 'limit', message: 'limit must be an integer between 1 and 100' });
+    errors.push({
+      field: 'limit',
+      message: 'limit must be an integer between 1 and 100',
+    });
   if (errors.length > 0) {
-    return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', errors);
+    return problem(
+      400,
+      'VALIDATION_ERROR',
+      'Datos inválidos',
+      'Uno o más campos no son válidos',
+      errors,
+    );
   }
 
   const now = Date.now();
-  const linked = new Set(mockPetsOf(user.id).map((p) => p.deviceId).filter(Boolean));
+  const linked = new Set(
+    mockPetsOf(user.id)
+      .map((p) => p.deviceId)
+      .filter(Boolean),
+  );
   const visible = devices
-    .filter((d) => linked.has(d.deviceId) || (!mockPetWithDevice(d.deviceId) && pairedByUser(d, user.id, now)))
-    .sort((a, b) => b.createdAt - a.createdAt || a.deviceId.localeCompare(b.deviceId));
+    .filter(
+      (d) =>
+        linked.has(d.deviceId) ||
+        (!mockPetWithDevice(d.deviceId) && pairedByUser(d, user.id, now)),
+    )
+    .sort(
+      (a, b) =>
+        b.createdAt - a.createdAt || a.deviceId.localeCompare(b.deviceId),
+    );
   const data = visible.slice((page - 1) * limit, page * limit).map(toDevice);
   return json(200, { data, meta: { page, limit, total: visible.length } });
 }
@@ -146,9 +198,18 @@ export function link(req: MockRequest): Response {
   const raw = (req.body as { deviceId?: unknown } | undefined)?.deviceId;
   const deviceId = typeof raw === 'string' ? raw.trim() : '';
   if (!deviceId || deviceId.length > 128 || !DEVICE_ID_PATTERN.test(deviceId)) {
-    return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', [
-      { field: 'deviceId', message: 'deviceId solo puede tener letras, números, "-" y "_"' },
-    ]);
+    return problem(
+      400,
+      'VALIDATION_ERROR',
+      'Datos inválidos',
+      'Uno o más campos no son válidos',
+      [
+        {
+          field: 'deviceId',
+          message: 'deviceId solo puede tener letras, números, "-" y "_"',
+        },
+      ],
+    );
   }
 
   const pet = findOwnedMockPet(req.params.petId, user.id);
@@ -171,7 +232,8 @@ export function link(req: MockRequest): Response {
     );
   }
   const device = devices.find((d) => d.deviceId === deviceId);
-  if (!device || !(device.virtual || pairedByUser(device, user.id, Date.now()))) return deviceNotFound();
+  if (!device || !(device.virtual || pairedByUser(device, user.id, Date.now())))
+    return deviceNotFound();
 
   setMockPetDevice(pet, deviceId);
   return json(200, publicPet(pet));
@@ -205,13 +267,16 @@ export function unlink(req: MockRequest): Response {
 export function embedToken(req: MockRequest): Response {
   const user = userFromToken(req.token);
   if (!user) return unauthorized();
-  const body = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as {
+  const body = (
+    typeof req.body === 'object' && req.body !== null ? req.body : {}
+  ) as {
     deviceIds?: unknown;
     petId?: unknown;
     ttlS?: unknown;
   };
   const owned = mockPetsOf(user.id);
-  const hasDeviceIds = Array.isArray(body.deviceIds) && body.deviceIds.length > 0;
+  const hasDeviceIds =
+    Array.isArray(body.deviceIds) && body.deviceIds.length > 0;
   const hasPetId = typeof body.petId === 'string' && body.petId !== '';
   const ids = new Set<string>();
 
@@ -243,7 +308,10 @@ export function embedToken(req: MockRequest): Response {
   }
   if (ids.size === 0) return noLinkedDevices();
 
-  const ttl = typeof body.ttlS === 'number' && Number.isFinite(body.ttlS) ? Math.round(body.ttlS) : 900;
+  const ttl =
+    typeof body.ttlS === 'number' && Number.isFinite(body.ttlS)
+      ? Math.round(body.ttlS)
+      : 900;
   const ttlS = Math.min(3600, Math.max(1, ttl));
   return json(200, {
     token: `mock-embed.${Array.from(ids).join(',')}`,

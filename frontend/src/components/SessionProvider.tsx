@@ -10,7 +10,15 @@
  * - Si la sesión se cierra (botón "Salir", un `401` de la API u otra pestaña),
  *   pasa a `anonymous` y `RequireAuth` lleva al login.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   fetchMe,
   fetchVariants,
@@ -19,7 +27,12 @@ import {
   type LoginData,
   type RegisterData,
 } from '@/lib/auth';
-import { clearSession, getAccessToken, onSessionChange, setAccessToken } from '@/lib/session';
+import {
+  clearSession,
+  getAccessToken,
+  onSessionChange,
+  setAccessToken,
+} from '@/lib/session';
 import type { AuthToken, User } from '@/lib/types';
 
 export type SessionState =
@@ -45,7 +58,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const load = useCallback(async (token: string) => {
     current.current = token;
     const [user, variants] = await Promise.all([fetchMe(), fetchVariants()]);
-    if (current.current === token) setState({ status: 'authenticated', user, variants });
+    if (current.current === token)
+      setState({ status: 'authenticated', user, variants });
   }, []);
 
   const restore = useCallback(
@@ -100,7 +114,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [state, start],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  );
 }
 
 export function useSession(): SessionValue {
@@ -115,5 +131,7 @@ export function useSession(): SessionValue {
  */
 export function useHasVariant(variant: string): boolean {
   const session = useSession();
-  return session.status === 'authenticated' && session.variants.includes(variant);
+  return (
+    session.status === 'authenticated' && session.variants.includes(variant)
+  );
 }

@@ -10,7 +10,11 @@
  * - Batería con `BatteryIndicator`, última vez visto y antigüedad de la posición, marcada
  *   cuando es vieja. El título nunca dice "En línea" si el collar está desconectado.
  */
-import { BatteryIndicator, OnlineBadge, type useDeviceStatus } from '@ovenbird/react';
+import {
+  BatteryIndicator,
+  OnlineBadge,
+  type useDeviceStatus,
+} from '@ovenbird/react';
 import { useEffect, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Loading } from '@/components/Loading';
@@ -25,12 +29,22 @@ import {
 
 function CollarBadge({ online }: { online: boolean | null }) {
   if (online === null) return <span className="badge">Sin datos</span>;
-  return <span className={online ? 'badge badge-ok' : 'badge badge-bad'}>{online ? 'Conectado' : 'Sin señal'}</span>;
+  return (
+    <span className={online ? 'badge badge-ok' : 'badge badge-bad'}>
+      {online ? 'Conectado' : 'Sin señal'}
+    </span>
+  );
 }
 
 export type LiveResult = ReturnType<typeof useDeviceStatus>;
 
-export function LiveStatus({ live, petName }: { live: LiveResult; petName: string }) {
+export function LiveStatus({
+  live,
+  petName,
+}: {
+  live: LiveResult;
+  petName: string;
+}) {
   const { status, loading, error } = live;
   const [now, setNow] = useState(() => Date.now());
 
@@ -41,7 +55,8 @@ export function LiveStatus({ live, petName }: { live: LiveResult; petName: strin
   }, []);
 
   if (!status) {
-    if (loading || !error) return <Loading label={`Conectando con el collar de ${petName}…`} />;
+    if (loading || !error)
+      return <Loading label={`Conectando con el collar de ${petName}…`} />;
     return <ErrorMessage error={liveStatusError(error)} />;
   }
 
@@ -49,11 +64,20 @@ export function LiveStatus({ live, petName }: { live: LiveResult; petName: strin
   const location = readLocation(status.dps);
 
   return (
-    <section className={`live-status live-${summary.tone}`} aria-labelledby="live-title">
+    <section
+      className={`live-status live-${summary.tone}`}
+      aria-labelledby="live-title"
+    >
       <h2 id="live-title">Estado de {petName}</h2>
       <p className="live-headline">{summary.title}</p>
       <p className="live-detail">{summary.detail}</p>
-      <p className={summary.positionStale ? 'live-position live-position-stale' : 'live-position'}>
+      <p
+        className={
+          summary.positionStale
+            ? 'live-position live-position-stale'
+            : 'live-position'
+        }
+      >
         {summary.positionStale && <span aria-hidden="true">⚠ </span>}
         {summary.position}
       </p>

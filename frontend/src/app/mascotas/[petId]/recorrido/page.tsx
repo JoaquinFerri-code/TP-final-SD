@@ -2,7 +2,11 @@
 import { RequireAuth } from '@/components/RequireAuth';
 import { TrackScreen } from './TrackScreen';
 
-export default function PetTrackPage({ params }: { params: { petId: string } }) {
+export default function PetTrackPage({
+  params,
+}: {
+  params: { petId: string };
+}) {
   return (
     <RequireAuth>
       <TrackScreen petId={params.petId} />

@@ -66,7 +66,10 @@ function fieldErrors(value: unknown): FieldError[] {
 
 /** Arma un `ApiError` a partir de un cuerpo ya leído (objeto JSON o lo que haya llegado). */
 export function problemFromBody(status: number, body: unknown): ApiError {
-  const data = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const data =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)
+      : {};
 
   // Formato por defecto de NestJS ({ statusCode, message, error }), por si otro backend lo usa.
   const nestMessages = Array.isArray(data.message)
@@ -74,7 +77,8 @@ export function problemFromBody(status: number, body: unknown): ApiError {
     : [];
   const nestMessage = str(data.message);
 
-  const title = str(data.title) ?? str(data.error) ?? TITLES[status] ?? `Error ${status}`;
+  const title =
+    str(data.title) ?? str(data.error) ?? TITLES[status] ?? `Error ${status}`;
   const detail = str(data.detail) ?? nestMessage ?? nestMessages.join('. ');
   const code = str(data.code) ?? CODES[status] ?? `HTTP_${status}`;
   const errors = fieldErrors(data.errors);

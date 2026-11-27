@@ -23,8 +23,12 @@ function withoutTrailingSlash(url: string): string {
 
 export function getConfig(): AppConfig {
   return {
-    apiUrl: withoutTrailingSlash(process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL),
-    ovenbirdUrl: withoutTrailingSlash(process.env.NEXT_PUBLIC_OVENBIRD_URL || DEFAULT_OVENBIRD_URL),
+    apiUrl: withoutTrailingSlash(
+      process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL,
+    ),
+    ovenbirdUrl: withoutTrailingSlash(
+      process.env.NEXT_PUBLIC_OVENBIRD_URL || DEFAULT_OVENBIRD_URL,
+    ),
     useMocks: process.env.NEXT_PUBLIC_USE_MOCKS === 'true',
   };
 }

@@ -27,7 +27,10 @@ export function createPairingCode(label?: string): Promise<PairingCode> {
 }
 
 export function listDevices(signal?: AbortSignal): Promise<Page<Device>> {
-  return api.get<Page<Device>>('/devices', { query: { page: 1, limit: DEVICES_PAGE_SIZE }, signal });
+  return api.get<Page<Device>>('/devices', {
+    query: { page: 1, limit: DEVICES_PAGE_SIZE },
+    signal,
+  });
 }
 
 export function linkDevice(petId: string, deviceId: string): Promise<Pet> {
@@ -47,7 +50,10 @@ export function pairingLabel(petName: string): string {
  * Segundos que le quedan al código según el reloj del navegador (0 si venció).
  * `null` si `expiresAt` no es una fecha válida (otro backend): no hay cuenta regresiva.
  */
-export function secondsLeft(expiresAt: string, now = Date.now()): number | null {
+export function secondsLeft(
+  expiresAt: string,
+  now = Date.now(),
+): number | null {
   const end = Date.parse(expiresAt);
   if (Number.isNaN(end)) return null;
   return Math.max(0, Math.ceil((end - now) / 1000));
@@ -63,7 +69,10 @@ export function formatCountdown(seconds: number): string {
  * Cuánto hace de una fecha: "hace un momento", "hace 5 min", "hace 3 h" (menos de
  * un día) o "el 23/11/2026" (fecha local). `null` si no es una fecha válida.
  */
-export function formatAgo(iso: string | null | undefined, now = Date.now()): string | null {
+export function formatAgo(
+  iso: string | null | undefined,
+  now = Date.now(),
+): string | null {
   const at = iso ? Date.parse(iso) : Number.NaN;
   if (Number.isNaN(at)) return null;
   const minutes = Math.floor((now - at) / 60_000);
@@ -76,13 +85,19 @@ export function formatAgo(iso: string | null | undefined, now = Date.now()): str
 }
 
 /** "Última vez visto": "Visto hace 5 min", "Visto el 23/11/2026" o "Nunca se conectó". */
-export function formatLastSeen(lastSeenAt: string | null, now = Date.now()): string {
+export function formatLastSeen(
+  lastSeenAt: string | null,
+  now = Date.now(),
+): string {
   const ago = formatAgo(lastSeenAt, now);
   return ago ? `Visto ${ago}` : 'Nunca se conectó';
 }
 
 /** Nombre para mostrar de un collar: su `name`, o el ID si no tiene. */
-export function deviceLabel(device: Pick<Device, 'deviceId' | 'name'> | undefined, deviceId: string): string {
+export function deviceLabel(
+  device: Pick<Device, 'deviceId' | 'name'> | undefined,
+  deviceId: string,
+): string {
   return device?.name?.trim() || deviceId;
 }
 
@@ -93,7 +108,8 @@ export function deviceLabel(device: Pick<Device, 'deviceId' | 'name'> | undefine
  */
 export function describeLinkError(error: unknown, petName: string): ApiError {
   const problem = toApiError(error);
-  const make = (title: string, detail: string) => new ApiError(problem.status, problem.code, title, detail);
+  const make = (title: string, detail: string) =>
+    new ApiError(problem.status, problem.code, title, detail);
   switch (problem.code) {
     case 'DEVICE_ALREADY_LINKED':
       return make(
@@ -101,7 +117,10 @@ export function describeLinkError(error: unknown, petName: string): ApiError {
         'Lo tiene otra mascota. Si es de otra mascota tuya, desvinculalo desde ella y volvé a intentar.',
       );
     case 'PET_ALREADY_HAS_DEVICE':
-      return make(`${petName} ya tiene collar`, 'Desvinculá el collar actual antes de vincular otro.');
+      return make(
+        `${petName} ya tiene collar`,
+        'Desvinculá el collar actual antes de vincular otro.',
+      );
     case 'DEVICE_NOT_FOUND':
       return make(
         'El collar no está disponible',
@@ -109,7 +128,10 @@ export function describeLinkError(error: unknown, petName: string): ApiError {
       );
     default:
       if (problem.status === 409) {
-        return make('No se pudo vincular el collar', problem.detail || 'El backend rechazó el vínculo.');
+        return make(
+          'No se pudo vincular el collar',
+          problem.detail || 'El backend rechazó el vínculo.',
+        );
       }
       return problem;
   }

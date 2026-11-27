@@ -40,14 +40,21 @@ export function GpsQualityIndicator({
   if (!state.data) {
     if (state.loading) return <Loading label="Leyendo la precisión del GPS…" />;
     if (hasNoDevice(state.error)) {
-      return <p className="empty">{petName} ya no tiene collar: no hay precisión para mostrar.</p>;
+      return (
+        <p className="empty">
+          {petName} ya no tiene collar: no hay precisión para mostrar.
+        </p>
+      );
     }
     return <ErrorMessage error={state.error} />;
   }
 
   const view = describeGpsQuality(state.data, now, staleMs);
   return (
-    <section className={`gps-quality gps-${view.tone}`} aria-labelledby="gps-quality-title">
+    <section
+      className={`gps-quality gps-${view.tone}`}
+      aria-labelledby="gps-quality-title"
+    >
       <h2 id="gps-quality-title">Precisión del GPS</h2>
       <p className="gps-level">
         <span className="gps-dot" aria-hidden="true" />
@@ -63,7 +70,8 @@ export function GpsQualityIndicator({
       <p className="gps-filtered">{view.filtered}</p>
       {state.error !== null && (
         <p className="gps-refresh-error">
-          No se pudo actualizar ({toApiError(state.error).title}). Se vuelve a intentar en unos segundos.
+          No se pudo actualizar ({toApiError(state.error).title}). Se vuelve a
+          intentar en unos segundos.
         </p>
       )}
     </section>

@@ -24,6 +24,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   }, [session.status, router, pathname]);
 
   if (session.status === 'authenticated') return <>{children}</>;
-  if (session.status === 'error') return <ErrorMessage error={session.error} onRetry={session.retry} />;
+  if (session.status === 'error')
+    return <ErrorMessage error={session.error} onRetry={session.retry} />;
   return <Loading label="Comprobando la sesión…" />;
 }

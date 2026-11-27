@@ -35,11 +35,16 @@ export function PetForm({ initial, submitLabel, busyLabel, onSubmit }: Props) {
   const [submitting, setSubmitting] = useState(false);
 
   // Una especie fuera de dog/cat/other (cargada por otro frontend) se conserva como opción.
-  const speciesOptions = SPECIES_OPTIONS.some((o) => o.value === initial.species) || !initial.species
-    ? SPECIES_OPTIONS
-    : [...SPECIES_OPTIONS, { value: initial.species, label: initial.species }];
+  const speciesOptions =
+    SPECIES_OPTIONS.some((o) => o.value === initial.species) || !initial.species
+      ? SPECIES_OPTIONS
+      : [
+          ...SPECIES_OPTIONS,
+          { value: initial.species, label: initial.species },
+        ];
 
-  const set = (field: keyof PetFormValues) => (value: string) => setValues((v) => ({ ...v, [field]: value }));
+  const set = (field: keyof PetFormValues) => (value: string) =>
+    setValues((v) => ({ ...v, [field]: value }));
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

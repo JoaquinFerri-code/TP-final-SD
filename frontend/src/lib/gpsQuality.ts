@@ -10,7 +10,13 @@ import type { MapZone } from '@ovenbird/react';
 import { api } from './api';
 import { DEFAULT_STALE_MS } from './map';
 import { formatAgo } from './devices';
-import type { GpsAccuracy, GpsFilterReason, GpsQuality, GpsTrack, GpsTrackPoint } from './types';
+import type {
+  GpsAccuracy,
+  GpsFilterReason,
+  GpsQuality,
+  GpsTrack,
+  GpsTrackPoint,
+} from './types';
 
 /** Nombre de la variante en `GET /capabilities`. */
 export const GPS_VARIANT = 'gps-quality';
@@ -25,8 +31,18 @@ export const GPS_QUALITY_REFRESH_MS = 30_000;
  */
 export const GPS_QUALITY_MIN_GAP_MS = 15_000;
 
-export const ACCURACY_LEVELS: GpsAccuracy[] = ['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN', 'NONE'];
-export const FILTER_REASONS: GpsFilterReason[] = ['NO_FIX', 'LOW_QUALITY', 'JUMP'];
+export const ACCURACY_LEVELS: GpsAccuracy[] = [
+  'HIGH',
+  'MEDIUM',
+  'LOW',
+  'UNKNOWN',
+  'NONE',
+];
+export const FILTER_REASONS: GpsFilterReason[] = [
+  'NO_FIX',
+  'LOW_QUALITY',
+  'JUMP',
+];
 
 function petPath(petId: string, rest: string): string {
   return `/pets/${encodeURIComponent(petId)}/${rest}`;
@@ -35,7 +51,9 @@ function petPath(petId: string, rest: string): string {
 // --- Normalización (cualquier backend que anuncie la variante) --------------
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function finiteOrNull(value: unknown): number | null {
@@ -43,7 +61,9 @@ function finiteOrNull(value: unknown): number | null {
 }
 
 function accuracyOf(value: unknown): GpsAccuracy {
-  return ACCURACY_LEVELS.includes(value as GpsAccuracy) ? (value as GpsAccuracy) : 'UNKNOWN';
+  return ACCURACY_LEVELS.includes(value as GpsAccuracy)
+    ? (value as GpsAccuracy)
+    : 'UNKNOWN';
 }
 
 function fixOf(value: unknown): GpsQuality['fix'] {
@@ -53,7 +73,9 @@ function fixOf(value: unknown): GpsQuality['fix'] {
 
 /** Fecha ISO válida, o `null`. */
 function isoOrNull(value: unknown): string | null {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+    ? value
+    : null;
 }
 
 /** Respuesta de `/gps-quality` con tipos seguros: un campo raro no rompe la pantalla. */
@@ -69,7 +91,10 @@ export function normalizeGpsQuality(body: unknown): GpsQuality {
     hdop: finiteOrNull(raw.hdop),
     fix: fixOf(raw.fix),
     lastFixAt: isoOrNull(raw.lastFixAt),
-    filteredCount: filteredCount !== null && filteredCount >= 0 ? Math.floor(filteredCount) : 0,
+    filteredCount:
+      filteredCount !== null && filteredCount >= 0
+        ? Math.floor(filteredCount)
+        : 0,
     filteredSince: isoOrNull(raw.filteredSince) ?? '',
   };
 }
@@ -82,7 +107,9 @@ function normalizePoint(value: unknown): GpsTrackPoint | null {
   if (lat === null || lon === null || ts === null) return null;
   if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   const filtered = raw.filtered === true;
-  const reason = FILTER_REASONS.includes(raw.reason as GpsFilterReason) ? (raw.reason as GpsFilterReason) : undefined;
+  const reason = FILTER_REASONS.includes(raw.reason as GpsFilterReason)
+    ? (raw.reason as GpsFilterReason)
+    : undefined;
   const accuracyM = finiteOrNull(raw.accuracyM);
   return {
     lat,
@@ -132,8 +159,13 @@ export function normalizeGpsTrack(body: unknown): GpsTrack {
 
 // --- Llamadas ----------------------------------------------------------------
 
-export async function getGpsQuality(petId: string, signal?: AbortSignal): Promise<GpsQuality> {
-  return normalizeGpsQuality(await api.get<unknown>(petPath(petId, 'gps-quality'), { signal }));
+export async function getGpsQuality(
+  petId: string,
+  signal?: AbortSignal,
+): Promise<GpsQuality> {
+  return normalizeGpsQuality(
+    await api.get<unknown>(petPath(petId, 'gps-quality'), { signal }),
+  );
 }
 
 export type TrackRange = { from: Date; to: Date };
@@ -142,9 +174,17 @@ export type TrackRange = { from: Date; to: Date };
  * Siempre con `includeFiltered=true`: el interruptor "mostrar descartados" se
  * resuelve en el navegador, sin volver a pedir un rango que puede tardar un minuto.
  */
-export async function getGpsTrack(petId: string, range: TrackRange, signal?: AbortSignal): Promise<GpsTrack> {
+export async function getGpsTrack(
+  petId: string,
+  range: TrackRange,
+  signal?: AbortSignal,
+): Promise<GpsTrack> {
   const body = await api.get<unknown>(petPath(petId, 'gps-track'), {
-    query: { from: range.from.toISOString(), to: range.to.toISOString(), includeFiltered: true },
+    query: {
+      from: range.from.toISOString(),
+      to: range.to.toISOString(),
+      includeFiltered: true,
+    },
     signal,
   });
   return normalizeGpsTrack(body);
@@ -161,7 +201,10 @@ export const ACCURACY_LABEL: Record<GpsAccuracy, string> = {
 };
 
 /** Clase de color del indicador: verde, amarillo, rojo o gris (§5.1). */
-export const ACCURACY_TONE: Record<GpsAccuracy, 'high' | 'medium' | 'low' | 'unknown'> = {
+export const ACCURACY_TONE: Record<
+  GpsAccuracy,
+  'high' | 'medium' | 'low' | 'unknown'
+> = {
   HIGH: 'high',
   MEDIUM: 'medium',
   LOW: 'low',
@@ -204,12 +247,18 @@ export type GpsQualityView = {
  * (`staleAfterMs`): una `lastFixAt` más vieja (por ejemplo, la de 2024 del collar
  * simulado de la app) se muestra como posición vieja.
  */
-export function describeGpsQuality(quality: GpsQuality, now = Date.now(), staleMs = DEFAULT_STALE_MS): GpsQualityView {
+export function describeGpsQuality(
+  quality: GpsQuality,
+  now = Date.now(),
+  staleMs = DEFAULT_STALE_MS,
+): GpsQualityView {
   const at = quality.lastFixAt ? Date.parse(quality.lastFixAt) : Number.NaN;
   const hasTime = !Number.isNaN(at);
   const future = hasTime && at - now > FUTURE_TOLERANCE_MS;
   const ago = hasTime && !future ? formatAgo(quality.lastFixAt, now) : null;
-  const when = future ? `con hora ${formatDateTime(quality.lastFixAt as string)}` : ago ?? 'sin hora';
+  const when = future
+    ? `con hora ${formatDateTime(quality.lastFixAt as string)}`
+    : (ago ?? 'sin hora');
 
   let detail: string;
   if (quality.accuracy === 'NONE') {
@@ -224,16 +273,27 @@ export function describeGpsQuality(quality: GpsQuality, now = Date.now(), staleM
 
   let warning: string | null = null;
   if (future) {
-    warning = 'La hora de la última lectura está en el futuro: el reloj del collar puede estar mal.';
+    warning =
+      'La hora de la última lectura está en el futuro: el reloj del collar puede estar mal.';
   } else if (hasTime && now - at > staleMs) {
     warning = `Posición vieja: la última lectura es ${ago}. La precisión es la de esa lectura.`;
   }
 
   const n = quality.filteredCount;
   const filtered =
-    n === 0 ? 'Ninguna lectura descartada hoy' : n === 1 ? '1 lectura descartada hoy' : `${n} lecturas descartadas hoy`;
+    n === 0
+      ? 'Ninguna lectura descartada hoy'
+      : n === 1
+        ? '1 lectura descartada hoy'
+        : `${n} lecturas descartadas hoy`;
 
-  return { tone: ACCURACY_TONE[quality.accuracy], level: ACCURACY_LABEL[quality.accuracy], detail, warning, filtered };
+  return {
+    tone: ACCURACY_TONE[quality.accuracy],
+    level: ACCURACY_LABEL[quality.accuracy],
+    detail,
+    warning,
+    filtered,
+  };
 }
 
 // --- Círculo de precisión sobre `DeviceMap` ----------------------------------
@@ -250,7 +310,9 @@ export function distanceM(a: [number, number], b: [number, number]): number {
   const rad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = rad(b[0] - a[0]);
   const dLon = rad(b[1] - a[1]);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
   return 2 * 6371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
@@ -274,8 +336,14 @@ export function nextAccuracyZone(
   const radiusM = Math.max(1, Math.round(accuracyM));
   if (prev && prev.id === id) {
     const radiusChange = Math.abs(radiusM - prev.radiusM);
-    const radiusChanged = radiusChange >= Math.max(ZONE_MIN_RADIUS_CHANGE_M, prev.radiusM * ZONE_RADIUS_CHANGE_RATIO);
-    const moved = distanceM(prev.center, center) > Math.max(ZONE_MIN_MOVE_M, prev.radiusM);
+    const radiusChanged =
+      radiusChange >=
+      Math.max(
+        ZONE_MIN_RADIUS_CHANGE_M,
+        prev.radiusM * ZONE_RADIUS_CHANGE_RATIO,
+      );
+    const moved =
+      distanceM(prev.center, center) > Math.max(ZONE_MIN_MOVE_M, prev.radiusM);
     if (!radiusChanged && !moved) return prev;
   }
   return { id, center, radiusM, label: `Precisión ${formatMeters(radiusM)}` };
@@ -291,17 +359,21 @@ export const TRACK_SLOW_RANGE_MS = 6 * 3600_000;
 
 export type TrackPresetId = '1h' | '6h' | '24h' | '7d' | 'custom';
 
-export const TRACK_PRESETS: { id: TrackPresetId; label: string; ms: number }[] = [
-  { id: '1h', label: 'Última hora', ms: 3600_000 },
-  { id: '6h', label: 'Últimas 6 horas', ms: 6 * 3600_000 },
-  { id: '24h', label: 'Últimas 24 horas', ms: 24 * 3600_000 },
-  { id: '7d', label: 'Últimos 7 días', ms: TRACK_MAX_RANGE_MS },
-];
+export const TRACK_PRESETS: { id: TrackPresetId; label: string; ms: number }[] =
+  [
+    { id: '1h', label: 'Última hora', ms: 3600_000 },
+    { id: '6h', label: 'Últimas 6 horas', ms: 6 * 3600_000 },
+    { id: '24h', label: 'Últimas 24 horas', ms: 24 * 3600_000 },
+    { id: '7d', label: 'Últimos 7 días', ms: TRACK_MAX_RANGE_MS },
+  ];
 
 /** La pantalla abre con un rango corto: el pedido es rápido (24 h tarda unos 9 s). */
 export const DEFAULT_TRACK_PRESET: Exclude<TrackPresetId, 'custom'> = '1h';
 
-export function presetRange(id: Exclude<TrackPresetId, 'custom'>, now = Date.now()): TrackRange {
+export function presetRange(
+  id: Exclude<TrackPresetId, 'custom'>,
+  now = Date.now(),
+): TrackRange {
   const preset = TRACK_PRESETS.find((p) => p.id === id) ?? TRACK_PRESETS[0];
   return { from: new Date(now - preset.ms), to: new Date(now) };
 }
@@ -318,17 +390,24 @@ export type RangeErrors = { from?: string; to?: string };
  * Rango elegido a mano (valores de `datetime-local`, en la hora local). Mismas
  * reglas que el backend: `to > from` y como mucho 7 días.
  */
-export function validateCustomRange(fromInput: string, toInput: string): { range: TrackRange | null; errors: RangeErrors } {
+export function validateCustomRange(
+  fromInput: string,
+  toInput: string,
+): { range: TrackRange | null; errors: RangeErrors } {
   const errors: RangeErrors = {};
   const from = fromInput ? new Date(fromInput) : null;
   const to = toInput ? new Date(toInput) : null;
-  if (!from || Number.isNaN(from.getTime())) errors.from = 'Elegí desde cuándo.';
+  if (!from || Number.isNaN(from.getTime()))
+    errors.from = 'Elegí desde cuándo.';
   if (!to || Number.isNaN(to.getTime())) errors.to = 'Elegí hasta cuándo.';
   if (errors.from || errors.to) return { range: null, errors };
   const ms = (to as Date).getTime() - (from as Date).getTime();
   if (ms <= 0) errors.to = 'Tiene que ser posterior a "Desde".';
-  else if (ms > TRACK_MAX_RANGE_MS) errors.to = 'El rango puede ser de 7 días como máximo.';
-  return errors.to ? { range: null, errors } : { range: { from: from as Date, to: to as Date }, errors };
+  else if (ms > TRACK_MAX_RANGE_MS)
+    errors.to = 'El rango puede ser de 7 días como máximo.';
+  return errors.to
+    ? { range: null, errors }
+    : { range: { from: from as Date, to: to as Date }, errors };
 }
 
 /** Aviso de espera para un rango largo, o `null` si es corto. */
@@ -351,7 +430,10 @@ export type TrackParts = {
 };
 
 export function splitTrack(points: GpsTrackPoint[]): TrackParts {
-  return { valid: points.filter((p) => !p.filtered), discarded: points.filter((p) => p.filtered) };
+  return {
+    valid: points.filter((p) => !p.filtered),
+    discarded: points.filter((p) => p.filtered),
+  };
 }
 
 /** "Salto imposible · 27/11/2026 14:05 · ±3 m". */

@@ -19,11 +19,16 @@ function checkEmail(email: string): string | undefined {
 
 function compact(errors: Record<string, string | undefined>): FieldErrors {
   return Object.fromEntries(
-    Object.entries(errors).filter((entry): entry is [string, string] => Boolean(entry[1])),
+    Object.entries(errors).filter((entry): entry is [string, string] =>
+      Boolean(entry[1]),
+    ),
   );
 }
 
-export function validateLogin(values: { email: string; password: string }): FieldErrors {
+export function validateLogin(values: {
+  email: string;
+  password: string;
+}): FieldErrors {
   return compact({
     email: checkEmail(values.email),
     password: values.password ? undefined : 'Ingresá tu contraseña.',
@@ -64,12 +69,20 @@ export function splitServerErrors(
   const fieldErrors: FieldErrors = {};
   const others: FieldError[] = [];
   error.errors.forEach((e) => {
-    if (fields.includes(e.field) && !fieldErrors[e.field]) fieldErrors[e.field] = e.message;
+    if (fields.includes(e.field) && !fieldErrors[e.field])
+      fieldErrors[e.field] = e.message;
     else if (!fields.includes(e.field)) others.push(e);
   });
   const placed = Object.keys(fieldErrors).length > 0;
   if (placed && others.length === 0) return { fieldErrors, rest: null };
-  const rest = new ApiError(error.status, error.code, error.title, error.detail, others, error.type);
+  const rest = new ApiError(
+    error.status,
+    error.code,
+    error.title,
+    error.detail,
+    others,
+    error.type,
+  );
   return { fieldErrors, rest };
 }
 
@@ -77,8 +90,22 @@ export function splitServerErrors(
  * Ruta a la que volver después de entrar (`?next=`). Solo rutas internas, para
  * que un enlace armado no mande al usuario a otro sitio.
  */
-export function safeNextPath(next: string | null | undefined, fallback = '/mascotas'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return fallback;
-  if (next === '/login' || next.startsWith('/login?') || next.startsWith('/registro')) return fallback;
+export function safeNextPath(
+  next: string | null | undefined,
+  fallback = '/mascotas',
+): string {
+  if (
+    !next ||
+    !next.startsWith('/') ||
+    next.startsWith('//') ||
+    next.includes('\\')
+  )
+    return fallback;
+  if (
+    next === '/login' ||
+    next.startsWith('/login?') ||
+    next.startsWith('/registro')
+  )
+    return fallback;
   return next;
 }

@@ -25,11 +25,21 @@ function dp(value: unknown, secondsAgo = 10) {
 }
 
 function pet(id: string, deviceId: string | null) {
-  return { id, name: id, species: 'dog', deviceId, createdAt: ago(0), updatedAt: ago(0) };
+  return {
+    id,
+    name: id,
+    species: 'dog',
+    deviceId,
+    createdAt: ago(0),
+    updatedAt: ago(0),
+  };
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }
 
 describe('llamadas al backend', () => {
@@ -45,18 +55,38 @@ describe('llamadas al backend', () => {
   });
 
   it('requestEmbedToken pide el token de todos los collares (sin deviceIds ni petId)', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ token: 't1', expiresAt: ago(-900) }));
-    expect(await requestEmbedToken()).toEqual({ token: 't1', expiresAt: ago(-900) });
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ token: 't1', expiresAt: ago(-900) }),
+    );
+    expect(await requestEmbedToken()).toEqual({
+      token: 't1',
+      expiresAt: ago(-900),
+    });
     expect(fetchMock.mock.calls[0][0]).toBe(`${API}/embed-token`);
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: '{}' });
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: 'POST',
+      body: '{}',
+    });
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok');
   });
 
   it('listPetsWithDevice recorre las páginas y deja solo las mascotas con collar', async () => {
-    const first = Array.from({ length: 100 }, (_, i) => pet(`p${i}`, i % 2 === 0 ? `d${i}` : null));
+    const first = Array.from({ length: 100 }, (_, i) =>
+      pet(`p${i}`, i % 2 === 0 ? `d${i}` : null),
+    );
     fetchMock
-      .mockResolvedValueOnce(jsonResponse({ data: first, meta: { page: 1, limit: 100, total: 101 } }))
-      .mockResolvedValueOnce(jsonResponse({ data: [pet('p100', 'd100')], meta: { page: 2, limit: 100, total: 101 } }));
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: first,
+          meta: { page: 1, limit: 100, total: 101 },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [pet('p100', 'd100')],
+          meta: { page: 2, limit: 100, total: 101 },
+        }),
+      );
     const pets = await listPetsWithDevice();
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
       `${API}/pets?page=1&limit=100`,
@@ -67,16 +97,28 @@ describe('llamadas al backend', () => {
   });
 
   it('listPetsWithDevice se detiene con una página incompleta aunque el total diga otra cosa', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [pet('a', 'd1'), pet('b', '')], meta: { total: 999 } }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        data: [pet('a', 'd1'), pet('b', '')],
+        meta: { total: 999 },
+      }),
+    );
     expect((await listPetsWithDevice()).map((p) => p.id)).toEqual(['a']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('embedTokenSource entrega primero el token ya pedido y después pide uno nuevo cada vez', async () => {
     fetchMock
-      .mockResolvedValueOnce(jsonResponse({ token: 'nuevo-1', expiresAt: ago(-900) }))
-      .mockResolvedValueOnce(jsonResponse({ token: 'nuevo-2', expiresAt: ago(-900) }));
-    const getToken = embedTokenSource({ token: 'inicial', expiresAt: ago(-900) });
+      .mockResolvedValueOnce(
+        jsonResponse({ token: 'nuevo-1', expiresAt: ago(-900) }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ token: 'nuevo-2', expiresAt: ago(-900) }),
+      );
+    const getToken = embedTokenSource({
+      token: 'inicial',
+      expiresAt: ago(-900),
+    });
     expect(await getToken()).toBe('inicial');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await getToken()).toBe('nuevo-1');
@@ -89,15 +131,26 @@ describe('lectura de los DPs', () => {
   it('readLocation: posición, sin fix y sin lat/lon', () => {
     expect(readLocation(undefined)).toBeNull();
     expect(readLocation({})).toBeNull();
-    expect(readLocation({ location: dp({ fix: '3d', lat: -38, lon: -57.5, hdop: 1.2 }) })).toEqual({
+    expect(
+      readLocation({
+        location: dp({ fix: '3d', lat: -38, lon: -57.5, hdop: 1.2 }),
+      }),
+    ).toEqual({
       lat: -38,
       lon: -57.5,
       fix: '3d',
       ts: ago(10),
     });
-    expect(readLocation({ location: dp({ fix: 'NONE', lat: 0, lon: 0 }) })).toMatchObject({ lat: null, lon: null, fix: 'none' });
-    expect(readLocation({ location: dp({ fix: '3d', lat: '1', lon: 2 }) })).toMatchObject({ lat: null, lon: null });
-    expect(readLocation({ location: dp(null) })).toMatchObject({ lat: null, fix: null });
+    expect(
+      readLocation({ location: dp({ fix: 'NONE', lat: 0, lon: 0 }) }),
+    ).toMatchObject({ lat: null, lon: null, fix: 'none' });
+    expect(
+      readLocation({ location: dp({ fix: '3d', lat: '1', lon: 2 }) }),
+    ).toMatchObject({ lat: null, lon: null });
+    expect(readLocation({ location: dp(null) })).toMatchObject({
+      lat: null,
+      fix: null,
+    });
   });
 
   it('readBattery y readCollarOnline', () => {
@@ -116,42 +169,84 @@ describe('lectura de los DPs', () => {
     expect(staleAfterMs(undefined)).toBe(DEFAULT_STALE_MS);
     expect(staleAfterMs({ report_interval_s: dp(10) })).toBe(60_000); // max(2·10+30, 60)
     expect(staleAfterMs({ report_interval_s: dp(300) })).toBe(630_000); // 2·300+30
-    expect(staleAfterMs({ report_interval_s: dp(4000) })).toBe(DEFAULT_STALE_MS); // fuera de 5..3600
+    expect(staleAfterMs({ report_interval_s: dp(4000) })).toBe(
+      DEFAULT_STALE_MS,
+    ); // fuera de 5..3600
   });
 });
 
 describe('describeLiveStatus', () => {
-  const fresh = { location: dp({ fix: '3d', lat: -38, lon: -57.5 }, 30), collar_online: dp(true, 30) };
+  const fresh = {
+    location: dp({ fix: '3d', lat: -38, lon: -57.5 }, 30),
+    collar_online: dp(true, 30),
+  };
 
   it('todo conectado y posición reciente → "En línea"', () => {
-    const s = describeLiveStatus({ online: true, lastSeenAt: ago(30), dps: fresh }, NOW);
-    expect(s).toMatchObject({ tone: 'ok', title: 'En línea', positionStale: false, lastSeen: 'Visto hace un momento' });
+    const s = describeLiveStatus(
+      { online: true, lastSeenAt: ago(30), dps: fresh },
+      NOW,
+    );
+    expect(s).toMatchObject({
+      tone: 'ok',
+      title: 'En línea',
+      positionStale: false,
+      lastSeen: 'Visto hace un momento',
+    });
     expect(s.position).toBe('Última posición hace un momento');
   });
 
   it('unidad en línea pero el collar no le habla → nunca "En línea"', () => {
-    const s = describeLiveStatus({ online: true, lastSeenAt: ago(30), dps: { ...fresh, collar_online: dp(false) } }, NOW);
+    const s = describeLiveStatus(
+      {
+        online: true,
+        lastSeenAt: ago(30),
+        dps: { ...fresh, collar_online: dp(false) },
+      },
+      NOW,
+    );
     expect(s.tone).toBe('bad');
     expect(s.title).toBe('Collar sin señal');
     expect(s.detail).toContain('no recibe datos del collar');
   });
 
   it('sin el DP collar_online: dice que la que está en línea es la unidad', () => {
-    const s = describeLiveStatus({ online: true, lastSeenAt: ago(30), dps: { location: fresh.location } }, NOW);
+    const s = describeLiveStatus(
+      { online: true, lastSeenAt: ago(30), dps: { location: fresh.location } },
+      NOW,
+    );
     expect(s).toMatchObject({ tone: 'warn', title: 'Unidad en línea' });
-    expect(s.detail).toContain('No hay datos de la conexión entre el collar y la unidad');
+    expect(s.detail).toContain(
+      'No hay datos de la conexión entre el collar y la unidad',
+    );
   });
 
   it('unidad desconectada: lo dice con la última vez visto', () => {
-    const s = describeLiveStatus({ online: false, lastSeenAt: ago(20 * 60), dps: fresh }, NOW);
-    expect(s).toMatchObject({ tone: 'bad', title: 'Unidad sin conexión', lastSeen: 'Visto hace 20 min' });
+    const s = describeLiveStatus(
+      { online: false, lastSeenAt: ago(20 * 60), dps: fresh },
+      NOW,
+    );
+    expect(s).toMatchObject({
+      tone: 'bad',
+      title: 'Unidad sin conexión',
+      lastSeen: 'Visto hace 20 min',
+    });
     expect(s.detail).toContain('visto hace 20 min');
   });
 
   it('posición vieja: se marca aunque todo diga estar conectado', () => {
-    const dps = { location: dp({ fix: '3d', lat: -38, lon: -57.5 }, 12 * 60), collar_online: dp(true) };
-    const s = describeLiveStatus({ online: true, lastSeenAt: ago(5), dps }, NOW);
-    expect(s).toMatchObject({ tone: 'warn', title: 'En línea, sin posición reciente', positionStale: true });
+    const dps = {
+      location: dp({ fix: '3d', lat: -38, lon: -57.5 }, 12 * 60),
+      collar_online: dp(true),
+    };
+    const s = describeLiveStatus(
+      { online: true, lastSeenAt: ago(5), dps },
+      NOW,
+    );
+    expect(s).toMatchObject({
+      tone: 'warn',
+      title: 'En línea, sin posición reciente',
+      positionStale: true,
+    });
     expect(s.position).toBe('Última posición hace 12 min');
   });
 
@@ -161,19 +256,34 @@ describe('describeLiveStatus', () => {
       collar_online: dp(true),
       report_interval_s: dp(300),
     };
-    expect(describeLiveStatus({ online: true, lastSeenAt: ago(5), dps }, NOW).positionStale).toBe(false);
+    expect(
+      describeLiveStatus({ online: true, lastSeenAt: ago(5), dps }, NOW)
+        .positionStale,
+    ).toBe(false);
   });
 
   it('última lectura sin fix: avisa que el mapa muestra la anterior', () => {
     const dps = { location: dp({ fix: 'none' }, 60), collar_online: dp(true) };
-    const s = describeLiveStatus({ online: true, lastSeenAt: ago(5), dps }, NOW);
+    const s = describeLiveStatus(
+      { online: true, lastSeenAt: ago(5), dps },
+      NOW,
+    );
     expect(s.positionStale).toBe(true);
-    expect(s.position).toBe('La última lectura (hace 1 min) llegó sin posición GPS: el mapa muestra la anterior.');
+    expect(s.position).toBe(
+      'La última lectura (hace 1 min) llegó sin posición GPS: el mapa muestra la anterior.',
+    );
   });
 
   it('nunca llegó una posición', () => {
-    const s = describeLiveStatus({ online: true, lastSeenAt: null, dps: { collar_online: dp(true) } }, NOW);
-    expect(s).toMatchObject({ positionStale: true, position: 'Todavía no llegó ninguna posición.', lastSeen: 'Nunca se conectó' });
+    const s = describeLiveStatus(
+      { online: true, lastSeenAt: null, dps: { collar_online: dp(true) } },
+      NOW,
+    );
+    expect(s).toMatchObject({
+      positionStale: true,
+      position: 'Todavía no llegó ninguna posición.',
+      lastSeen: 'Nunca se conectó',
+    });
   });
 });
 

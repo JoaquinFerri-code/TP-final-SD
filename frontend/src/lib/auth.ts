@@ -7,7 +7,12 @@ import type { ApiError } from './problem';
 import type { AuthToken, Capabilities, User } from './types';
 
 export type LoginData = { email: string; password: string };
-export type RegisterData = { email: string; password: string; name: string; phone?: string };
+export type RegisterData = {
+  email: string;
+  password: string;
+  name: string;
+  phone?: string;
+};
 
 /** Email repetido en el registro: el acuerdo admite los dos códigos. */
 const EMAIL_TAKEN_CODES = ['EMAIL_ALREADY_EXISTS', 'EMAIL_TAKEN'];
@@ -53,9 +58,13 @@ export function fetchMe(): Promise<User> {
  */
 export async function fetchVariants(): Promise<string[]> {
   try {
-    const caps = await api.get<Partial<Capabilities>>('/capabilities', { auth: false });
+    const caps = await api.get<Partial<Capabilities>>('/capabilities', {
+      auth: false,
+    });
     const variants = caps?.variants;
-    return Array.isArray(variants) ? variants.filter((v): v is string => typeof v === 'string') : [];
+    return Array.isArray(variants)
+      ? variants.filter((v): v is string => typeof v === 'string')
+      : [];
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
     return [];

@@ -1,6 +1,11 @@
 import { api } from './api';
 import { ApiError, problemFromBody } from './problem';
-import { clearSession, getAccessToken, onSessionChange, setAccessToken } from './session';
+import {
+  clearSession,
+  getAccessToken,
+  onSessionChange,
+  setAccessToken,
+} from './session';
 
 const API = 'http://backend.test/api/v1';
 
@@ -24,7 +29,9 @@ beforeEach(() => {
 describe('api (contra el backend)', () => {
   it('arma la URL con la query y manda el Bearer', async () => {
     setAccessToken('tok-1');
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ data: [], meta: {} }), { status: 200 }));
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: [], meta: {} }), { status: 200 }),
+    );
 
     await api.get('/pets', { query: { page: 2, limit: 20, empty: undefined } });
 
@@ -36,7 +43,9 @@ describe('api (contra el backend)', () => {
 
   it('manda el body como JSON y no manda token si auth es false', async () => {
     setAccessToken('tok-1');
-    fetchMock.mockResolvedValue(new Response('{"accessToken":"x"}', { status: 201 }));
+    fetchMock.mockResolvedValue(
+      new Response('{"accessToken":"x"}', { status: 201 }),
+    );
 
     const res = await api.post<{ accessToken: string }>(
       '/auth/login',
@@ -85,10 +94,17 @@ describe('api (contra el backend)', () => {
     const listener = jest.fn();
     const off = onSessionChange(listener);
     fetchMock.mockResolvedValue(
-      problemResponse(401, { title: 'No autorizado', status: 401, detail: 'x', code: 'UNAUTHORIZED' }),
+      problemResponse(401, {
+        title: 'No autorizado',
+        status: 401,
+        detail: 'x',
+        code: 'UNAUTHORIZED',
+      }),
     );
 
-    await expect(api.get('/auth/me')).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(api.get('/auth/me')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
 
     expect(getAccessToken()).toBeNull();
     expect(listener).toHaveBeenCalledWith(null);
@@ -99,10 +115,17 @@ describe('api (contra el backend)', () => {
     const listener = jest.fn();
     const off = onSessionChange(listener);
     fetchMock.mockResolvedValue(
-      problemResponse(401, { title: 'Credenciales inválidas', status: 401, detail: 'x', code: 'INVALID_CREDENTIALS' }),
+      problemResponse(401, {
+        title: 'Credenciales inválidas',
+        status: 401,
+        detail: 'x',
+        code: 'INVALID_CREDENTIALS',
+      }),
     );
 
-    await expect(api.post('/auth/login', {}, { auth: false })).rejects.toMatchObject({
+    await expect(
+      api.post('/auth/login', {}, { auth: false }),
+    ).rejects.toMatchObject({
       code: 'INVALID_CREDENTIALS',
     });
     expect(listener).not.toHaveBeenCalled();
@@ -111,11 +134,16 @@ describe('api (contra el backend)', () => {
 
   it('sin conexión → NETWORK_ERROR', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
-    await expect(api.get('/pets')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+    await expect(api.get('/pets')).rejects.toMatchObject({
+      status: 0,
+      code: 'NETWORK_ERROR',
+    });
   });
 
   it('un error que no es JSON (por ejemplo, HTML de un proxy) igual tiene title y code', async () => {
-    fetchMock.mockResolvedValue(new Response('<html>Bad Gateway</html>', { status: 502 }));
+    fetchMock.mockResolvedValue(
+      new Response('<html>Bad Gateway</html>', { status: 502 }),
+    );
     await expect(api.get('/devices')).rejects.toMatchObject({
       status: 502,
       code: 'BAD_GATEWAY',
@@ -155,7 +183,11 @@ describe('api con datos de prueba', () => {
   it('una ruta inexistente da 404 RFC 9457', async () => {
     const error = await api.get<never>('/no-existe').catch((e: ApiError) => e);
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ status: 404, code: 'NOT_FOUND', title: 'No encontrado' });
+    expect(error).toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+      title: 'No encontrado',
+    });
     expect(error.detail).toContain('/no-existe');
   });
 });

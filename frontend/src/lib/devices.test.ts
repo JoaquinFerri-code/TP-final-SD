@@ -22,7 +22,11 @@ describe('llamadas a la API', () => {
   beforeEach(() => {
     process.env.NEXT_PUBLIC_API_URL = API;
     process.env.NEXT_PUBLIC_USE_MOCKS = 'false';
-    fetchMock = jest.fn().mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })));
+    fetchMock = jest
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
+      );
     global.fetch = fetchMock as unknown as typeof fetch;
     clearSession();
     setAccessToken('tok');
@@ -32,8 +36,14 @@ describe('llamadas a la API', () => {
     await createPairingCode('Collar de Firulais');
     await createPairingCode();
     expect(fetchMock.mock.calls[0][0]).toBe(`${API}/pairing-codes`);
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', body: '{"label":"Collar de Firulais"}' });
-    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'POST', body: '{}' });
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: 'POST',
+      body: '{"label":"Collar de Firulais"}',
+    });
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      method: 'POST',
+      body: '{}',
+    });
   });
 
   it('listDevices pide una sola página con limit 100', async () => {
@@ -46,7 +56,10 @@ describe('llamadas a la API', () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await unlinkDevice('a/b c');
     expect(fetchMock.mock.calls[0][0]).toBe(`${API}/pets/a%2Fb%20c/device`);
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: '{"deviceId":"dev-1"}' });
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: 'PUT',
+      body: '{"deviceId":"dev-1"}',
+    });
     expect(fetchMock.mock.calls[1][0]).toBe(`${API}/pets/a%2Fb%20c/device`);
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'DELETE' });
   });
@@ -87,7 +100,9 @@ describe('formatAgo', () => {
     expect(formatAgo('2026-11-26T11:59:40.000Z', now)).toBe('hace un momento');
     expect(formatAgo('2026-11-26T11:45:00.000Z', now)).toBe('hace 15 min');
     expect(formatAgo('2026-11-26T09:00:00.000Z', now)).toBe('hace 3 h');
-    expect(formatAgo('2026-11-20T12:00:00.000Z', now)).toMatch(/^el \d{2}\/\d{2}\/2026$/);
+    expect(formatAgo('2026-11-20T12:00:00.000Z', now)).toMatch(
+      /^el \d{2}\/\d{2}\/2026$/,
+    );
   });
 });
 
@@ -97,16 +112,26 @@ describe('formatLastSeen', () => {
   it('relativo hasta un día; después, la fecha', () => {
     expect(formatLastSeen(null, now)).toBe('Nunca se conectó');
     expect(formatLastSeen('cualquier cosa', now)).toBe('Nunca se conectó');
-    expect(formatLastSeen('2026-11-26T11:59:40.000Z', now)).toBe('Visto hace un momento');
-    expect(formatLastSeen('2026-11-26T11:45:00.000Z', now)).toBe('Visto hace 15 min');
-    expect(formatLastSeen('2026-11-26T09:00:00.000Z', now)).toBe('Visto hace 3 h');
-    expect(formatLastSeen('2026-11-20T12:00:00.000Z', now)).toMatch(/^Visto el \d{2}\/\d{2}\/2026$/);
+    expect(formatLastSeen('2026-11-26T11:59:40.000Z', now)).toBe(
+      'Visto hace un momento',
+    );
+    expect(formatLastSeen('2026-11-26T11:45:00.000Z', now)).toBe(
+      'Visto hace 15 min',
+    );
+    expect(formatLastSeen('2026-11-26T09:00:00.000Z', now)).toBe(
+      'Visto hace 3 h',
+    );
+    expect(formatLastSeen('2026-11-20T12:00:00.000Z', now)).toMatch(
+      /^Visto el \d{2}\/\d{2}\/2026$/,
+    );
   });
 });
 
 describe('deviceLabel', () => {
   it('usa el nombre o, si no hay, el ID', () => {
-    expect(deviceLabel({ deviceId: 'd1', name: 'Collar' }, 'd1')).toBe('Collar');
+    expect(deviceLabel({ deviceId: 'd1', name: 'Collar' }, 'd1')).toBe(
+      'Collar',
+    );
     expect(deviceLabel({ deviceId: 'd1', name: '  ' }, 'd1')).toBe('d1');
     expect(deviceLabel(undefined, 'd1')).toBe('d1');
   });
@@ -117,23 +142,46 @@ describe('describeLinkError', () => {
     new ApiError(status, code, 'Título del backend', detail);
 
   it('mensaje propio para cada caso del acuerdo, conservando status y code', () => {
-    const already = describeLinkError(err(409, 'DEVICE_ALREADY_LINKED'), 'Firulais');
-    expect(already).toMatchObject({ status: 409, code: 'DEVICE_ALREADY_LINKED', title: 'Ese collar ya está vinculado' });
+    const already = describeLinkError(
+      err(409, 'DEVICE_ALREADY_LINKED'),
+      'Firulais',
+    );
+    expect(already).toMatchObject({
+      status: 409,
+      code: 'DEVICE_ALREADY_LINKED',
+      title: 'Ese collar ya está vinculado',
+    });
 
-    const petHas = describeLinkError(err(409, 'PET_ALREADY_HAS_DEVICE'), 'Firulais');
-    expect(petHas).toMatchObject({ code: 'PET_ALREADY_HAS_DEVICE', title: 'Firulais ya tiene collar' });
+    const petHas = describeLinkError(
+      err(409, 'PET_ALREADY_HAS_DEVICE'),
+      'Firulais',
+    );
+    expect(petHas).toMatchObject({
+      code: 'PET_ALREADY_HAS_DEVICE',
+      title: 'Firulais ya tiene collar',
+    });
 
-    const notFound = describeLinkError(err(404, 'DEVICE_NOT_FOUND'), 'Firulais');
-    expect(notFound).toMatchObject({ status: 404, title: 'El collar no está disponible' });
+    const notFound = describeLinkError(
+      err(404, 'DEVICE_NOT_FOUND'),
+      'Firulais',
+    );
+    expect(notFound).toMatchObject({
+      status: 404,
+      title: 'El collar no está disponible',
+    });
   });
 
   it('otro 409 (de otro backend) muestra su detail; el resto pasa tal cual', () => {
-    expect(describeLinkError(err(409, 'CONFLICT', 'Ocupado'), 'F')).toMatchObject({
+    expect(
+      describeLinkError(err(409, 'CONFLICT', 'Ocupado'), 'F'),
+    ).toMatchObject({
       title: 'No se pudo vincular el collar',
       detail: 'Ocupado',
     });
     const other = err(502, 'OVENBIRD_UNAVAILABLE');
     expect(describeLinkError(other, 'F')).toBe(other);
-    expect(describeLinkError(new Error('x'), 'F')).toMatchObject({ code: 'UNEXPECTED_ERROR' });
+    expect(describeLinkError(new Error('x'), 'F')).toMatchObject({
+      code: 'UNEXPECTED_ERROR',
+    });
   });
 });

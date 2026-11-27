@@ -27,13 +27,17 @@ export type RequestOptions = {
 };
 
 /** Respuesta paginada del contrato común. */
-export type Page<T> = { data: T[]; meta: { page: number; limit: number; total: number } };
+export type Page<T> = {
+  data: T[];
+  meta: { page: number; limit: number; total: number };
+};
 
 function buildPath(path: string, query?: Record<string, QueryValue>): string {
   const clean = path.startsWith('/') ? path : `/${path}`;
   const params = new URLSearchParams();
   Object.entries(query ?? {}).forEach(([key, value]) => {
-    if (value !== null && value !== undefined) params.append(key, String(value));
+    if (value !== null && value !== undefined)
+      params.append(key, String(value));
   });
   const qs = params.toString();
   return qs ? `${clean}?${qs}` : clean;
@@ -43,11 +47,16 @@ function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
   const { method = 'GET', body, query, auth = true, signal } = options;
   const { apiUrl, useMocks } = getConfig();
 
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
+  const headers: Record<string, string> = {
+    Accept: 'application/json, application/problem+json',
+  };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const token = auth ? getAccessToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -77,7 +86,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (!res.ok) {
     const problem = await problemFromResponse(res);
     // Solo si el token rechazado sigue siendo el actual (no pisar un login hecho mientras tanto).
-    if (res.status === 401 && token && getAccessToken() === token) clearSession();
+    if (res.status === 401 && token && getAccessToken() === token)
+      clearSession();
     throw problem;
   }
 
@@ -99,7 +109,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 type Options = Omit<RequestOptions, 'method' | 'body'>;
 
 export const api = {
-  get: <T>(path: string, options?: Options) => apiRequest<T>(path, { ...options, method: 'GET' }),
+  get: <T>(path: string, options?: Options) =>
+    apiRequest<T>(path, { ...options, method: 'GET' }),
   post: <T>(path: string, body?: unknown, options?: Options) =>
     apiRequest<T>(path, { ...options, method: 'POST', body }),
   put: <T>(path: string, body?: unknown, options?: Options) =>

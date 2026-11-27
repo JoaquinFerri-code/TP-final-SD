@@ -17,11 +17,21 @@ import { GpsQualityIndicator } from './GpsQualityIndicator';
 import { LiveStatus, type LiveResult } from './LiveStatus';
 import { useGpsQuality } from './useGpsQuality';
 
-export type ZoneUpdate = (update: (prev: MapZone | null) => MapZone | null) => void;
+export type ZoneUpdate = (
+  update: (prev: MapZone | null) => MapZone | null,
+) => void;
 
 type PetRef = { petId: string; deviceId: string; petName: string };
 
-function GpsQualityLive({ pet, live, onZone }: { pet: PetRef; live: LiveResult; onZone: ZoneUpdate }) {
+function GpsQualityLive({
+  pet,
+  live,
+  onZone,
+}: {
+  pet: PetRef;
+  live: LiveResult;
+  onZone: ZoneUpdate;
+}) {
   const location = readLocation(live.status?.dps);
   const quality = useGpsQuality(pet.petId, location?.ts ?? null);
   const lat = location?.lat ?? null;
@@ -31,14 +41,31 @@ function GpsQualityLive({ pet, live, onZone }: { pet: PetRef; live: LiveResult; 
   // Círculo de radio `accuracyM` sobre el punto en vivo. `nextAccuracyZone` devuelve el
   // mismo objeto si no cambió de verdad, y entonces React no vuelve a dibujar el mapa.
   useEffect(() => {
-    const center: [number, number] | null = lat !== null && lon !== null ? [lat, lon] : null;
-    onZone((prev) => nextAccuracyZone(prev, `accuracy-${pet.deviceId}`, center, accuracyM));
+    const center: [number, number] | null =
+      lat !== null && lon !== null ? [lat, lon] : null;
+    onZone((prev) =>
+      nextAccuracyZone(prev, `accuracy-${pet.deviceId}`, center, accuracyM),
+    );
   }, [lat, lon, accuracyM, pet.deviceId, onZone]);
 
-  return <GpsQualityIndicator petName={pet.petName} state={quality} staleMs={staleAfterMs(live.status?.dps)} />;
+  return (
+    <GpsQualityIndicator
+      petName={pet.petName}
+      state={quality}
+      staleMs={staleAfterMs(live.status?.dps)}
+    />
+  );
 }
 
-export function PetLive({ pet, gps, onZone }: { pet: PetRef; gps: boolean; onZone: ZoneUpdate }) {
+export function PetLive({
+  pet,
+  gps,
+  onZone,
+}: {
+  pet: PetRef;
+  gps: boolean;
+  onZone: ZoneUpdate;
+}) {
   const live = useDeviceStatus(pet.deviceId);
   return (
     <>
