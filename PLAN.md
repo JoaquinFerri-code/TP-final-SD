@@ -403,7 +403,8 @@ Paso 0 (todos)
   - **Averiguar** si `DeviceMap` permite dibujar encima (un círculo o una línea). Anotar el resultado en "Decisiones tomadas", porque define F6.
 - **Listo cuando:** la mascota con el dispositivo virtual se ve en el mapa con su estado.
 
-### F6 · Pantallas de calidad de GPS · P3 · ⬜
+### F6 · Pantallas de calidad de GPS · P3 · 🔄
+- **Responsable:** Laura Tolaba
 - **Depende de:** F5 (y B8).
 - **Leer antes:** `docs/API_Calidad_GPS.md` §5 y §10.
 - **Hacer** (todo visible **solo** si `useHasVariant('gps-quality')`):
