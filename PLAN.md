@@ -342,7 +342,8 @@ Paso 0 (todos)
   - Swagger: tag `gps-quality` y extensión `x-variant: gps-quality` en cada ruta.
 - **Listo cuando:** pruebas Jest del servicio con el mock (respuesta normal, sin lecturas, sin fix, sin HDOP, rango inválido) y prueba manual con el dispositivo virtual.
 
-### B9 · Umbrales configurables (opcional) · P2 · ⬜
+### B9 · Umbrales configurables (opcional) · P2 · 🔄
+- **Responsable:** Laura Tolaba
 - **Depende de:** B8.
 - **Leer antes:** `docs/API_Calidad_GPS.md` §5.3.
 - **Hacer:** `GET` y `PUT /pets/{petId}/gps-settings` (`maxHdop` 1–20, `maxSpeedKmh` 5–150). Sin fila → devuelve los valores del `.env`. B8 usa los umbrales de la mascota si existen.
