@@ -33,19 +33,27 @@ const DAY = 24 * 3600_000;
 const MAX_RANGE_MS = 7 * DAY;
 /** Argentina: UTC−3 fijo. */
 const AR_OFFSET_MS = 3 * 3600_000;
-const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+const ISO_PATTERN =
+  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
-type MockReading = Omit<GpsTrackPoint, 'lat' | 'lon'> & { lat: number | null; lon: number | null };
+type MockReading = Omit<GpsTrackPoint, 'lat' | 'lon'> & {
+  lat: number | null;
+  lon: number | null;
+};
 
 type Thresholds = { maxHdop: number; maxSpeedKmh: number };
 type StoredSettings = Thresholds & { updatedAt: string };
 
 /** Los defaults de `GPS_MAX_HDOP` y `GPS_MAX_SPEED_KMH` del backend. */
-export const MOCK_DEFAULT_GPS_SETTINGS: Readonly<Thresholds> = Object.freeze({ maxHdop: 5, maxSpeedKmh: 60 });
-const SETTINGS_RANGES: Record<keyof Thresholds, { min: number; max: number }> = {
-  maxHdop: { min: 1, max: 20 },
-  maxSpeedKmh: { min: 5, max: 150 },
-};
+export const MOCK_DEFAULT_GPS_SETTINGS: Readonly<Thresholds> = Object.freeze({
+  maxHdop: 5,
+  maxSpeedKmh: 60,
+});
+const SETTINGS_RANGES: Record<keyof Thresholds, { min: number; max: number }> =
+  {
+    maxHdop: { min: 1, max: 20 },
+    maxSpeedKmh: { min: 5, max: 150 },
+  };
 
 let settingsByPet = new Map<string, StoredSettings>();
 
@@ -78,7 +86,12 @@ const JUMP_MAX_GAP_MS = 10 * MINUTE;
 /** Contexto antes de `from` para saber cuál es el último punto válido (como el backend). */
 const CONTEXT_MS = 10 * MINUTE;
 
-type RawReading = { ts: number; lat: number | null; lon: number | null; hdop: number | null };
+type RawReading = {
+  ts: number;
+  lat: number | null;
+  lon: number | null;
+  hdop: number | null;
+};
 
 /** Número entre 0 y 1 que depende solo de `n` y `salt` (siempre el mismo). */
 function noise(n: number, salt: number): number {
@@ -88,13 +101,20 @@ function noise(n: number, salt: number): number {
 
 /** Ángulo (en radianes) del camino en el minuto `n`. */
 function pathAngle(n: number): number {
-  const runMinutes = Math.floor(n / 60) * RUN_MIN_PER_HOUR + Math.min(n % 60, RUN_MIN_PER_HOUR);
-  const meters = n * WALK_M_PER_MIN + runMinutes * (RUN_M_PER_MIN - WALK_M_PER_MIN);
+  const runMinutes =
+    Math.floor(n / 60) * RUN_MIN_PER_HOUR + Math.min(n % 60, RUN_MIN_PER_HOUR);
+  const meters =
+    n * WALK_M_PER_MIN + runMinutes * (RUN_M_PER_MIN - WALK_M_PER_MIN);
   return (meters / RADIUS_M) % (2 * Math.PI);
 }
 
 /** Posición a `radiusM` del centro en el ángulo dado, corrida `east`/`north` metros. */
-function position(angle: number, radiusM: number, east = 0, north = 0): { lat: number; lon: number } {
+function position(
+  angle: number,
+  radiusM: number,
+  east = 0,
+  north = 0,
+): { lat: number; lon: number } {
   return {
     lat: CENTER.lat + (radiusM * Math.sin(angle) + north) / M_PER_DEG_LAT,
     lon: CENTER.lon + (radiusM * Math.cos(angle) + east) / M_PER_DEG_LON,
@@ -109,23 +129,43 @@ function rawReadings(n: number): RawReading[] {
   if (n % 23 === 0) {
     const dist = 20 + 30 * noise(n, 1);
     const dir = 2 * Math.PI * noise(n, 2);
-    return [{ ts, ...position(angle, RADIUS_M, dist * Math.cos(dir), dist * Math.sin(dir)), hdop: 7.5 }];
+    return [
+      {
+        ts,
+        ...position(
+          angle,
+          RADIUS_M,
+          dist * Math.cos(dir),
+          dist * Math.sin(dir),
+        ),
+        hdop: 7.5,
+      },
+    ];
   }
   const hdop = Math.round((1 + (n % 5) * 0.3) * 10) / 10;
   const out: RawReading[] = [{ ts, ...position(angle, RADIUS_M), hdop }];
   if (n % 37 === 0) {
     // Hacia afuera del círculo, así cae lejos del camino.
     const away = 300 + 500 * noise(n, 3);
-    out.push({ ts: ts + 15_000, ...position(angle + 0.3 * (noise(n, 4) - 0.5), RADIUS_M + away), hdop: 1.6 });
+    out.push({
+      ts: ts + 15_000,
+      ...position(angle + 0.3 * (noise(n, 4) - 0.5), RADIUS_M + away),
+      hdop: 1.6,
+    });
   }
   return out;
 }
 
-function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+function distanceKm(
+  a: { lat: number; lon: number },
+  b: { lat: number; lon: number },
+): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const h =
     Math.sin(toRad(b.lat - a.lat) / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(toRad(b.lon - a.lon) / 2) ** 2;
+    Math.cos(toRad(a.lat)) *
+      Math.cos(toRad(b.lat)) *
+      Math.sin(toRad(b.lon - a.lon) / 2) ** 2;
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
@@ -135,13 +175,24 @@ function classify(raw: RawReading[], settings: Thresholds): MockReading[] {
   return raw.map(({ ts, lat, lon, hdop }): MockReading => {
     const iso = new Date(ts).toISOString();
     if (lat === null || lon === null || hdop === null) {
-      return { lat: null, lon: null, ts: iso, hdop: null, fix: 'none', accuracyM: null, accuracy: 'NONE', filtered: true, reason: 'NO_FIX' };
+      return {
+        lat: null,
+        lon: null,
+        ts: iso,
+        hdop: null,
+        fix: 'none',
+        accuracyM: null,
+        accuracy: 'NONE',
+        filtered: true,
+        reason: 'NO_FIX',
+      };
     }
     let reason: GpsFilterReason | undefined;
     if (hdop > settings.maxHdop) reason = 'LOW_QUALITY';
     else if (lastValid && ts - lastValid.ts <= JUMP_MAX_GAP_MS) {
       const hours = (ts - lastValid.ts) / 3600_000;
-      if (distanceKm(lastValid, { lat, lon }) / hours > settings.maxSpeedKmh) reason = 'JUMP';
+      if (distanceKm(lastValid, { lat, lon }) / hours > settings.maxSpeedKmh)
+        reason = 'JUMP';
     }
     if (!reason) lastValid = { ts, lat, lon };
     return {
@@ -159,7 +210,11 @@ function classify(raw: RawReading[], settings: Thresholds): MockReading[] {
 }
 
 /** Lecturas con `ts` entre `from` y `to` (incluidos), clasificadas con los umbrales dados. */
-export function mockReadings(from: number, to: number, settings: Thresholds = MOCK_DEFAULT_GPS_SETTINGS): MockReading[] {
+export function mockReadings(
+  from: number,
+  to: number,
+  settings: Thresholds = MOCK_DEFAULT_GPS_SETTINGS,
+): MockReading[] {
   const start = from - CONTEXT_MS;
   const raw: RawReading[] = [];
   for (let n = Math.floor(start / MINUTE); n * MINUTE <= to; n++) {
@@ -175,13 +230,20 @@ function lastReading(at: number, settings: Thresholds): MockReading {
 }
 
 /** Mascota del usuario con collar, o la respuesta de error. */
-function ownedPetWithDevice(req: MockRequest): { deviceId: string; petId: string } | Response {
+function ownedPetWithDevice(
+  req: MockRequest,
+): { deviceId: string; petId: string } | Response {
   const user = userFromToken(req.token);
   if (!user) return unauthorized();
   const pet = findOwnedMockPet(req.params.petId, user.id);
   if (!pet) return petNotFound();
   if (!pet.deviceId) {
-    return problem(409, 'PET_HAS_NO_DEVICE', 'Mascota sin collar', 'La mascota no tiene un collar vinculado');
+    return problem(
+      409,
+      'PET_HAS_NO_DEVICE',
+      'Mascota sin collar',
+      'La mascota no tiene un collar vinculado',
+    );
   }
   return { deviceId: pet.deviceId, petId: pet.id };
 }
@@ -193,7 +255,9 @@ export function quality(req: MockRequest): Response {
   const since = Math.floor((now - AR_OFFSET_MS) / DAY) * DAY + AR_OFFSET_MS;
   const settings = thresholdsOf(pet.petId);
   const last = lastReading(now, settings);
-  const filteredCount = mockReadings(since, now, settings).filter((r) => r.filtered).length;
+  const filteredCount = mockReadings(since, now, settings).filter(
+    (r) => r.filtered,
+  ).length;
   return json(200, {
     petId: pet.petId,
     deviceId: pet.deviceId,
@@ -207,10 +271,18 @@ export function quality(req: MockRequest): Response {
   });
 }
 
-function parseDate(field: 'from' | 'to', raw: string | null, errors: FieldError[]): number | null {
+function parseDate(
+  field: 'from' | 'to',
+  raw: string | null,
+  errors: FieldError[],
+): number | null {
   if (raw === null) return null;
   const at = ISO_PATTERN.test(raw) ? Date.parse(raw) : Number.NaN;
-  if (Number.isNaN(at)) errors.push({ field, message: `${field} debe ser una fecha ISO 8601 válida` });
+  if (Number.isNaN(at))
+    errors.push({
+      field,
+      message: `${field} debe ser una fecha ISO 8601 válida`,
+    });
   return at;
 }
 
@@ -219,17 +291,37 @@ export function track(req: MockRequest): Response {
   const fromAt = parseDate('from', req.query.get('from'), errors);
   const toAt = parseDate('to', req.query.get('to'), errors);
   const include = req.query.getAll('includeFiltered');
-  if (include.length > 1 || (include.length === 1 && include[0] !== 'true' && include[0] !== 'false')) {
-    errors.push({ field: 'includeFiltered', message: 'includeFiltered debe ser true o false' });
+  if (
+    include.length > 1 ||
+    (include.length === 1 && include[0] !== 'true' && include[0] !== 'false')
+  ) {
+    errors.push({
+      field: 'includeFiltered',
+      message: 'includeFiltered debe ser true o false',
+    });
   }
   if (errors.length === 0) {
     const to = toAt ?? Date.now();
     const from = fromAt ?? to - DAY;
-    if (to <= from) errors.push({ field: 'to', message: 'to tiene que ser posterior a from' });
-    else if (to - from > MAX_RANGE_MS) errors.push({ field: 'to', message: 'El rango puede ser de 7 días como máximo' });
+    if (to <= from)
+      errors.push({
+        field: 'to',
+        message: 'to tiene que ser posterior a from',
+      });
+    else if (to - from > MAX_RANGE_MS)
+      errors.push({
+        field: 'to',
+        message: 'El rango puede ser de 7 días como máximo',
+      });
   }
   if (errors.length > 0) {
-    return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', errors);
+    return problem(
+      400,
+      'VALIDATION_ERROR',
+      'Datos inválidos',
+      'Uno o más campos no son válidos',
+      errors,
+    );
   }
 
   const pet = ownedPetWithDevice(req);
@@ -238,10 +330,15 @@ export function track(req: MockRequest): Response {
   const from = fromAt ?? to - DAY;
   const includeFiltered = include[0] === 'true';
   const readings = mockReadings(from, to, thresholdsOf(pet.petId));
-  const filteredByReason: Record<GpsFilterReason, number> = { NO_FIX: 0, LOW_QUALITY: 0, JUMP: 0 };
+  const filteredByReason: Record<GpsFilterReason, number> = {
+    NO_FIX: 0,
+    LOW_QUALITY: 0,
+    JUMP: 0,
+  };
   for (const r of readings) if (r.reason) filteredByReason[r.reason]++;
   const points = readings.filter(
-    (r): r is GpsTrackPoint => r.lat !== null && r.lon !== null && (includeFiltered || !r.filtered),
+    (r): r is GpsTrackPoint =>
+      r.lat !== null && r.lon !== null && (includeFiltered || !r.filtered),
   );
   return json(200, {
     petId: pet.petId,
@@ -260,7 +357,9 @@ export function track(req: MockRequest): Response {
 
 function publicSettings(petId: string) {
   const stored = settingsByPet.get(petId);
-  return stored ? { ...stored } : { ...MOCK_DEFAULT_GPS_SETTINGS, updatedAt: null };
+  return stored
+    ? { ...stored }
+    : { ...MOCK_DEFAULT_GPS_SETTINGS, updatedAt: null };
 }
 
 /** Mascota del usuario (con o sin collar: los umbrales no lo necesitan), o el error. */
@@ -281,26 +380,47 @@ export function getSettings(req: MockRequest): Response {
 export function putSettings(req: MockRequest): Response {
   const user = userFromToken(req.token);
   if (!user) return unauthorized();
-  const data = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
+  const data =
+    typeof req.body === 'object' && req.body !== null
+      ? (req.body as Record<string, unknown>)
+      : {};
   const errors: FieldError[] = [];
   const changes: Partial<Thresholds> = {};
   for (const field of Object.keys(SETTINGS_RANGES) as (keyof Thresholds)[]) {
     const value = data[field];
     if (value === undefined) continue;
     const { min, max } = SETTINGS_RANGES[field];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-      errors.push({ field, message: `${field} tiene que ser un número entre ${min} y ${max}` });
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < min ||
+      value > max
+    ) {
+      errors.push({
+        field,
+        message: `${field} tiene que ser un número entre ${min} y ${max}`,
+      });
     } else {
       changes[field] = value;
     }
   }
   if (errors.length > 0) {
-    return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', errors);
+    return problem(
+      400,
+      'VALIDATION_ERROR',
+      'Datos inválidos',
+      'Uno o más campos no son válidos',
+      errors,
+    );
   }
   const petId = ownedPetId(req);
   if (petId instanceof Response) return petId;
   if (Object.keys(changes).length > 0) {
-    settingsByPet.set(petId, { ...thresholdsOf(petId), ...changes, updatedAt: new Date().toISOString() });
+    settingsByPet.set(petId, {
+      ...thresholdsOf(petId),
+      ...changes,
+      updatedAt: new Date().toISOString(),
+    });
   }
   return json(200, publicSettings(petId));
 }
