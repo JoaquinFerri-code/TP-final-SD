@@ -1,8 +1,9 @@
 /** Nombre de la app: encabezado, `<title>`, login y registro. */
 export const APP_NAME = '¿Dónde está Patroclo?';
 
-export const APP_TAGLINE =
-  'Seguí a tu mascota con su collar GPS, sin perderle el rastro.';
+/** Frase del panel coral del login y el registro (marcadores: falta elegir el texto). */
+export const AUTH_PANEL_TITLE = 'TÍTULO ELEGIDO';
+export const AUTH_PANEL_LINE = 'LÍNEA ELEGIDA';
 
 /** Tonos pastel decorativos (ver `.tone-*` en globals.css). */
 export const TONES = ['sky', 'pink', 'butter', 'mint'] as const;

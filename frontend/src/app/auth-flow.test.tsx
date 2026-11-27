@@ -10,7 +10,9 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { AppHeader } from '@/components/AppHeader';
+import { AuthLayout } from '@/components/AuthLayout';
 import { SessionProvider, useHasVariant } from '@/components/SessionProvider';
+import { AUTH_PANEL_TITLE } from '@/lib/brand';
 import { DEMO_USER, resetMockUsers } from '@/lib/mocks/auth';
 import { resetMockPets } from '@/lib/mocks/pets';
 import { clearSession, getAccessToken, setAccessToken } from '@/lib/session';
@@ -79,7 +81,6 @@ it('registrarse, ver "Mis mascotas" vacío y salir', async () => {
     WAIT,
   );
   expect(getAccessToken()).toMatch(/^mock\./);
-  expect(screen.getByText('Ana Pérez')).toBeTruthy(); // nombre en el encabezado (de /auth/me)
   expect(screen.getByText('gps: sí')).toBeTruthy(); // variants de /capabilities
   unmount();
 
@@ -89,6 +90,7 @@ it('registrarse, ver "Mis mascotas" vacío y salir', async () => {
   expect(
     await screen.findByText('Todavía no cargaste ninguna mascota.', {}, WAIT),
   ).toBeTruthy();
+  expect(screen.getByText('Ana Pérez')).toBeTruthy(); // nombre en el encabezado (de /auth/me)
 
   fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
   expect(getAccessToken()).toBeNull();
@@ -110,26 +112,24 @@ it('sin sesión, "Mis mascotas" lleva al login', async () => {
 it('login: valida en el navegador, muestra credenciales incorrectas y entra volviendo a next', async () => {
   pathname = '/login';
   search = new URLSearchParams({ next: '/mascotas/abc' });
-  renderApp(<LoginForm />);
+  renderApp(
+    <AuthLayout>
+      <LoginForm />
+    </AuthLayout>,
+  );
 
-  // Encabezado: el logo lleva el nombre de la app y marca la sección actual.
+  // Sin encabezado: el logo, con el nombre de la app, está en el panel coral.
+  expect(screen.queryByRole('banner')).toBeNull();
   expect(
     screen
       .getByRole('link', { name: '¿Dónde está Patroclo?' })
       .getAttribute('href'),
   ).toBe('/');
-  await waitFor(() =>
-    expect(
-      screen
-        .getByRole('link', { name: 'Ingresar' })
-        .getAttribute('aria-current'),
-    ).toBe('page'),
-  );
+  expect(screen.getByText(AUTH_PANEL_TITLE)).toBeTruthy();
   expect(
-    screen
-      .getByRole('link', { name: 'Crear cuenta' })
-      .getAttribute('aria-current'),
-  ).toBeNull();
+    screen.getByRole('link', { name: 'Creá una' }).getAttribute('href'),
+  ).toBe('/registro?next=%2Fmascotas%2Fabc');
+  await screen.findByRole('heading', { name: 'Ingresar' });
 
   fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
   expect(screen.getByText('Ingresá tu email.')).toBeTruthy();
@@ -149,6 +149,31 @@ it('login: valida en el navegador, muestra credenciales incorrectas y entra volv
     () => expect(router.replace).toHaveBeenCalledWith('/mascotas/abc'),
     WAIT,
   );
+});
+
+it('sin sesión, el encabezado ofrece entrar o crear cuenta y marca la sección actual', async () => {
+  pathname = '/diagnostico';
+  renderApp(null);
+
+  expect(screen.getByRole('banner')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: '¿Dónde está Patroclo?' })
+      .getAttribute('href'),
+  ).toBe('/');
+  expect(
+    await screen.findByRole('link', { name: 'Ingresar' }, WAIT),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: 'Diagnóstico' })
+      .getAttribute('aria-current'),
+  ).toBe('page');
+  expect(
+    screen
+      .getByRole('link', { name: 'Crear cuenta' })
+      .getAttribute('aria-current'),
+  ).toBeNull();
 });
 
 it('registro con email repetido muestra el error en el campo email', async () => {

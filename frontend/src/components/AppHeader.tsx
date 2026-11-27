@@ -7,6 +7,9 @@ import { APP_NAME } from '@/lib/brand';
 import { BrandMark } from './Icons';
 import { useSession } from './SessionProvider';
 
+/** Pantallas sin encabezado: el logo ya está en su panel. */
+const HIDDEN_ON = ['/login', '/registro'];
+
 export function AppHeader() {
   const session = useSession();
   const router = useRouter();
@@ -16,6 +19,9 @@ export function AppHeader() {
     session.logout();
     router.replace('/login');
   }
+
+  // El login y el registro tienen el logo en su panel coral (ver AuthLayout).
+  if (HIDDEN_ON.includes(pathname)) return null;
 
   /** Marca el enlace de la sección actual (`aria-current`). */
   function current(href: string): 'page' | undefined {

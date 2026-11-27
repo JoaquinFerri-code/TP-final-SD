@@ -28,6 +28,8 @@
   --border-strong: #9a7d69;
 
   --brand: #d63d2e;
+  /* Panel coral del login y el registro (con texto blanco). */
+  --auth-panel: #d63d2e;
   --brand-hover: #b93224;
   --on-brand: #ffffff;
   --brand-text: #c2352a;
@@ -78,6 +80,7 @@
     --border-strong: #8c7466;
 
     --brand: #ff7d63;
+    --auth-panel: #8f2a1f;
     --brand-hover: #ff957f;
     --on-brand: #2b120c;
     --brand-text: #ff8f78;
@@ -590,46 +593,200 @@ pre {
   font-weight: 800;
 }
 
-/* Login y registro */
-.auth-card {
-  max-width: 440px;
-  margin: 0 auto;
+/*
+ * Login y registro: dos columnas (panel coral y formulario). En el celular
+ * (< 768 px) el panel va arriba, más bajo y sin ilustración.
+ * Blanco sobre --auth-panel: 4,6:1 en claro y 8,3:1 en oscuro (WCAG AA).
+ */
+.app-main:has(> .auth-layout) {
+  max-width: none;
+  padding: 0;
 }
 
-.auth-brand {
+.auth-layout {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0 0 1.25rem;
-  padding: 1.25rem 1rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--butter-soft);
-  text-align: center;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-.auth-brand-name {
-  margin: 0.25rem 0 0;
-  color: var(--brand-text);
+.auth-panel {
+  /* El foco blanco se ve sobre el coral (≥ 3:1). */
+  --focus: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1rem 1.5rem;
+  background: var(--auth-panel);
+  color: #ffffff;
+}
+
+.auth-panel-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  align-self: flex-start;
+  min-height: 48px;
+  color: #ffffff;
   font-family: var(--font-display-stack);
-  font-size: 1.6rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.auth-panel .brand-mark-pin {
+  fill: #ffffff;
+}
+
+.auth-panel .brand-mark-paw {
+  fill: var(--auth-panel);
+}
+
+.auth-panel-message {
+  max-width: 30rem;
+}
+
+.auth-panel-title {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.15;
 }
 
-.auth-brand-tagline {
-  margin: 0;
-  color: var(--muted);
+.auth-panel-line {
+  margin: 0.5rem 0 0;
+  font-size: 1.05rem;
+}
+
+/* Ilustración: solo en pantallas anchas. */
+.auth-panel-art {
+  display: none;
+}
+
+.art-white {
+  fill: #ffffff;
+}
+
+.art-shade {
+  fill: #f6e4de;
+}
+
+.art-panel {
+  fill: var(--auth-panel);
+}
+
+.art-ear {
+  fill: #f3b9a8;
+}
+
+.art-dark {
+  fill: #3b2a22;
+}
+
+.art-mouth {
+  stroke: #3b2a22;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.art-collar {
+  fill: #ffd36b;
+}
+
+.art-tail {
+  stroke: #ffffff;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+
+.art-soft {
+  fill: rgba(255, 255, 255, 0.16);
+}
+
+.art-trail {
+  fill: rgba(255, 255, 255, 0.55);
+}
+
+.art-ring {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 3;
+}
+
+.auth-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 1.5rem 1rem 2rem;
+}
+
+.auth-card {
+  width: 100%;
+  border: 0;
+  box-shadow: var(--shadow);
 }
 
 .auth-card h1 {
-  font-size: 1.4rem;
+  font-size: 1.6rem;
   color: var(--text);
 }
 
 .auth-switch {
   margin: 1rem 0 0;
   text-align: center;
+}
+
+.auth-extra {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+@media (min-width: 768px) {
+  .auth-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* Ocupa todo el alto aunque el formulario sea más largo que la pantalla. */
+  .auth-panel {
+    position: sticky;
+    top: 0;
+    justify-content: space-between;
+    gap: 2rem;
+    height: 100vh;
+    height: 100dvh;
+    padding: 2.5rem clamp(2rem, 4vw, 4rem);
+  }
+
+  .auth-panel-title {
+    font-size: clamp(2.2rem, 3.6vw, 3.25rem);
+  }
+
+  .auth-panel-line {
+    margin-top: 0.85rem;
+    font-size: 1.2rem;
+  }
+
+  .auth-panel-art {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+  }
+
+  /* Formulario centrado en la columna derecha. */
+  .auth-content {
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 2rem;
+  }
+
+  .auth-card {
+    max-width: 440px;
+    padding: 2.25rem 2rem;
+  }
 }
 
 .empty {

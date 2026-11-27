@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { AuthBrand } from '@/components/AuthBrand';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { GuestOnly, useNextPath } from '@/components/GuestOnly';
 import { useSession } from '@/components/SessionProvider';
@@ -73,7 +72,6 @@ export function RegisterForm() {
   return (
     <GuestOnly>
       <section className="card auth-card">
-        <AuthBrand />
         <h1>Crear cuenta</h1>
         <form onSubmit={onSubmit} noValidate>
           <TextField
