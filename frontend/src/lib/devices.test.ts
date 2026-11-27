@@ -3,6 +3,7 @@ import {
   describeLinkError,
   deviceLabel,
   formatCountdown,
+  formatAgo,
   formatLastSeen,
   linkDevice,
   listDevices,
@@ -73,6 +74,20 @@ describe('cuenta regresiva', () => {
     expect(formatCountdown(65)).toBe('1:05');
     expect(formatCountdown(0)).toBe('0:00');
     expect(formatCountdown(-3)).toBe('0:00');
+  });
+});
+
+describe('formatAgo', () => {
+  const now = Date.parse('2026-11-26T12:00:00.000Z');
+
+  it('relativo hasta un día; después, la fecha; null si no es una fecha', () => {
+    expect(formatAgo(null, now)).toBeNull();
+    expect(formatAgo(undefined, now)).toBeNull();
+    expect(formatAgo('cualquier cosa', now)).toBeNull();
+    expect(formatAgo('2026-11-26T11:59:40.000Z', now)).toBe('hace un momento');
+    expect(formatAgo('2026-11-26T11:45:00.000Z', now)).toBe('hace 15 min');
+    expect(formatAgo('2026-11-26T09:00:00.000Z', now)).toBe('hace 3 h');
+    expect(formatAgo('2026-11-20T12:00:00.000Z', now)).toMatch(/^el \d{2}\/\d{2}\/2026$/);
   });
 });
 

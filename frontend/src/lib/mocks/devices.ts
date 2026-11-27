@@ -1,6 +1,6 @@
 /**
- * Collares de prueba (sin backend). Imitan `POST /pairing-codes`, `GET /devices`
- * y `PUT/DELETE /pets/{petId}/device` de nuestro backend (paso B5):
+ * Collares de prueba (sin backend). Imitan `POST /pairing-codes`, `GET /devices`,
+ * `PUT/DELETE /pets/{petId}/device` (paso B5) y `POST /embed-token` (paso B6):
  *
  * - `GET /devices`: los collares vinculados a mascotas del usuario + los libres que
  *   aparecieron durante los 10 minutos de algún código suyo (regla 3 del acuerdo).
@@ -192,4 +192,70 @@ export function unlink(req: MockRequest): Response {
   }
   setMockPetDevice(pet, null);
   return noContent();
+}
+
+/**
+ * `POST /embed-token` (paso B6). El token es de mentira: con datos de prueba el
+ * mapa no se monta, porque `@ovenbird/react` habla directo con Ovenbird.
+ * - Sin `deviceIds` ni `petId`: los collares de las mascotas del usuario (hasta 50, las más nuevas).
+ * - `petId`: el de esa mascota (`404 PET_NOT_FOUND` si es ajena).
+ * - `deviceIds`: todos vinculados a mascotas del usuario (si no, `403 DEVICE_NOT_OWNED`).
+ * - Ninguno → `409 NO_LINKED_DEVICES`. `ttlS` se limita a 1..3600 (900 por defecto).
+ */
+export function embedToken(req: MockRequest): Response {
+  const user = userFromToken(req.token);
+  if (!user) return unauthorized();
+  const body = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as {
+    deviceIds?: unknown;
+    petId?: unknown;
+    ttlS?: unknown;
+  };
+  const owned = mockPetsOf(user.id);
+  const hasDeviceIds = Array.isArray(body.deviceIds) && body.deviceIds.length > 0;
+  const hasPetId = typeof body.petId === 'string' && body.petId !== '';
+  const ids = new Set<string>();
+
+  if (hasDeviceIds) {
+    for (const id of body.deviceIds as unknown[]) {
+      if (typeof id !== 'string' || !owned.some((p) => p.deviceId === id)) {
+        return problem(
+          403,
+          'DEVICE_NOT_OWNED',
+          'Dispositivo no permitido',
+          'Uno o más dispositivos no están vinculados a mascotas del usuario',
+        );
+      }
+      ids.add(id);
+    }
+  }
+  if (hasPetId) {
+    const pet = findOwnedMockPet(body.petId as string, user.id);
+    if (!pet) return petNotFound();
+    if (!pet.deviceId) return noLinkedDevices();
+    ids.add(pet.deviceId);
+  }
+  if (!hasDeviceIds && !hasPetId) {
+    owned
+      .filter((p) => p.deviceId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 50)
+      .forEach((p) => ids.add(p.deviceId as string));
+  }
+  if (ids.size === 0) return noLinkedDevices();
+
+  const ttl = typeof body.ttlS === 'number' && Number.isFinite(body.ttlS) ? Math.round(body.ttlS) : 900;
+  const ttlS = Math.min(3600, Math.max(1, ttl));
+  return json(200, {
+    token: `mock-embed.${Array.from(ids).join(',')}`,
+    expiresAt: new Date(Date.now() + ttlS * 1000).toISOString(),
+  });
+}
+
+function noLinkedDevices(): Response {
+  return problem(
+    409,
+    'NO_LINKED_DEVICES',
+    'Sin collares vinculados',
+    'No hay ningún collar vinculado para mostrar en el mapa',
+  );
 }

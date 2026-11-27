@@ -50,6 +50,12 @@ export type Device = {
   petId: string | null;
 };
 
+/** Respuesta de `POST /embed-token`: token de corta duración para `@ovenbird/react`. */
+export type EmbedToken = {
+  token: string;
+  expiresAt: string;
+};
+
 /** Respuesta de `POST /pairing-codes`. Vale 10 minutos y una sola vez. */
 export type PairingCode = {
   code: string;

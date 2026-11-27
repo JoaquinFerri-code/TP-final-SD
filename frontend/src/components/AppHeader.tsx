@@ -24,6 +24,7 @@ export function AppHeader() {
           {session.status === 'authenticated' && (
             <>
               <Link href="/mascotas">Mis mascotas</Link>
+              <Link href="/mapa">Mapa</Link>
               <span className="app-user" title={session.user.email}>
                 {session.user.name}
               </span>

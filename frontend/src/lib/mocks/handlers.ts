@@ -45,6 +45,7 @@ export const handlers: MockHandler[] = [
   { method: 'GET', path: '/devices', handle: devices.list },
   { method: 'PUT', path: '/pets/:petId/device', handle: devices.link },
   { method: 'DELETE', path: '/pets/:petId/device', handle: devices.unlink },
+  { method: 'POST', path: '/embed-token', handle: devices.embedToken },
 ];
 
 /**

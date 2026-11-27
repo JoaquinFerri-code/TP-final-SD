@@ -1,3 +1,4 @@
+import { api } from '../api';
 import { loginRequest, registerRequest } from '../auth';
 import { createPairingCode, linkDevice, listDevices, unlinkDevice } from '../devices';
 import { createPet, deletePet, getPet } from '../pets';
@@ -113,5 +114,40 @@ describe('collares de prueba', () => {
     await loginAsDemo();
     await createPairingCode();
     expect((await listDevices()).data).toEqual([]);
+  });
+});
+
+describe('POST /embed-token de prueba', () => {
+  const post = (body: unknown) => api.post<{ token: string; expiresAt: string }>('/embed-token', body);
+
+  it('sin collares vinculados → 409 NO_LINKED_DEVICES', async () => {
+    await loginAsDemo();
+    const error = await rejection(post({}));
+    expect(error).toMatchObject({ status: 409, code: 'NO_LINKED_DEVICES' });
+  });
+
+  it('sin parámetros cubre los collares del usuario; ttlS se limita a 1..3600', async () => {
+    await loginAsDemo();
+    await linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID);
+    const token = await post({});
+    expect(token.token).toBe(`mock-embed.${MOCK_VIRTUAL_DEVICE_ID}`);
+    expect(Date.parse(token.expiresAt) - Date.now()).toBeGreaterThan(14 * 60 * 1000);
+    const long = await post({ ttlS: 99999 });
+    expect(Date.parse(long.expiresAt) - Date.now()).toBeLessThanOrEqual(3600 * 1000);
+  });
+
+  it('petId: ajena → 404; sin collar → 409; deviceIds ajenos → 403 DEVICE_NOT_OWNED', async () => {
+    await loginAsDemo();
+    await linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID);
+    expect(await post({ petId: 'pet_demo_2' })).toMatchObject({ token: `mock-embed.${MOCK_VIRTUAL_DEVICE_ID}` });
+    expect(await rejection(post({ petId: 'pet_demo_1' }))).toMatchObject({ status: 409, code: 'NO_LINKED_DEVICES' });
+    expect(await rejection(post({ petId: 'no-existe' }))).toMatchObject({ status: 404, code: 'PET_NOT_FOUND' });
+    expect(await rejection(post({ deviceIds: ['otro'] }))).toMatchObject({ status: 403, code: 'DEVICE_NOT_OWNED' });
+
+    await loginAsNewUser('otra@example.com');
+    expect(await rejection(post({ deviceIds: [MOCK_VIRTUAL_DEVICE_ID] }))).toMatchObject({
+      status: 403,
+      code: 'DEVICE_NOT_OWNED',
+    });
   });
 });
