@@ -389,7 +389,8 @@ Paso 0 (todos)
   - Lista de `GET /devices` con un botón para vincular a la mascota (`PUT /pets/{petId}/device`) y otro para desvincular. Mensajes claros para cada `409`.
 - **Listo cuando:** con la app en el celular, el collar aparece en la lista y queda vinculado.
 
-### F5 · Mapa en vivo y estado · P3 · ⬜
+### F5 · Mapa en vivo y estado · P3 · 🔄
+- **Responsable:** Laura Tolaba
 - **Depende de:** F4 (y B6).
 - **Leer antes:** sección 2 de este plan, consigna §7.
 - **Hacer:**
