@@ -7,7 +7,14 @@ import { ApiError } from '../problem';
 import { clearSession, setAccessToken } from '../session';
 import { DEMO_USER, resetMockUsers } from './auth';
 import { MOCK_VIRTUAL_DEVICE_ID, resetMockDevices } from './devices';
-import { mockReading, resetMockGpsSettings } from './gpsQuality';
+import { mockReadings, resetMockGpsSettings } from './gpsQuality';
+
+/** Metros desde el centro de la plaza de los datos de prueba. */
+function metersFromCenter(p: { lat: number; lon: number }): number {
+  const north = (p.lat + 38.0055) * 111_320;
+  const east = (p.lon + 57.5426) * 111_320 * Math.cos((-38.0055 * Math.PI) / 180);
+  return Math.hypot(north, east);
+}
 import { resetMockPets } from './pets';
 
 function rejection(promise: Promise<unknown>): Promise<ApiError> {
@@ -54,16 +61,27 @@ describe('calidad de GPS de prueba', () => {
     // Un día entero: hay de los tres motivos.
     const from = new Date('2026-11-26T00:00:00.000Z');
     const track = await getGpsTrack('pet_demo_2', { from, to: new Date('2026-11-27T00:00:00.000Z') });
-    expect(track.summary.totalPoints).toBe(24 * 60 + 1); // uno por minuto, puntas incluidas
     const { NO_FIX, LOW_QUALITY, JUMP } = track.summary.filteredByReason;
+    // Uno por minuto (puntas incluidas) más las lecturas extra de los saltos.
+    expect(track.summary.totalPoints).toBe(24 * 60 + 1 + JUMP);
     expect(NO_FIX).toBeGreaterThan(0);
     expect(LOW_QUALITY).toBeGreaterThan(0);
     expect(JUMP).toBeGreaterThan(0);
     expect(track.summary.validPoints).toBe(track.summary.totalPoints - NO_FIX - LOW_QUALITY - JUMP);
     expect(track.points).toHaveLength(track.summary.totalPoints - NO_FIX);
     expect(track.points.filter((p) => p.filtered && p.reason === 'JUMP')).toHaveLength(JUMP);
-    // Siempre lo mismo para el mismo minuto.
-    expect(mockReading(1000)).toEqual(mockReading(1000));
+    // Como en la realidad: los válidos sobre el camino (círculo de 250 m), los de HDOP
+    // alto desparramados a 20-50 m y los saltos lejos (300-800 m afuera).
+    for (const p of track.points) {
+      const r = metersFromCenter(p);
+      if (!p.filtered) expect(Math.abs(r - 250)).toBeLessThan(1);
+      else if (p.reason === 'LOW_QUALITY') expect(Math.abs(r - 250)).toBeLessThanOrEqual(50);
+      else expect(r - 250).toBeGreaterThanOrEqual(299);
+    }
+    expect(track.points.some((p) => p.reason === 'LOW_QUALITY' && Math.abs(metersFromCenter(p) - 250) > 15)).toBe(true);
+    // Siempre lo mismo para el mismo momento, sin importar desde dónde se pida.
+    const at = Date.parse('2026-11-26T12:00:00.000Z');
+    expect(mockReadings(at - 3600_000, at).at(-1)).toEqual(mockReadings(at, at)[0]);
   });
 
   it('gps-track: mismas validaciones que el backend (400 VALIDATION_ERROR)', async () => {
@@ -112,8 +130,23 @@ describe('umbrales de prueba (B9)', () => {
     expect(await getGpsSettings('pet_demo_2')).toMatchObject({ maxHdop: 2, maxSpeedKmh: 60 });
 
     // También filteredCount de /gps-quality.
-    expect(mockReading(23, { maxHdop: 10, maxSpeedKmh: 60 }).filtered).toBe(false);
-    expect(mockReading(23).reason).toBe('LOW_QUALITY');
+    const minute23 = 23 * 60_000;
+    expect(mockReadings(minute23, minute23, { maxHdop: 10, maxSpeedKmh: 60 })[0].filtered).toBe(false);
+    expect(mockReadings(minute23, minute23)[0].reason).toBe('LOW_QUALITY');
+  });
+
+  it('el umbral de velocidad también cambia el resultado: más bajo, más saltos; más alto, pasa alguno', async () => {
+    await linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID);
+    const jumps = async (maxSpeedKmh: number) => {
+      await updateGpsSettings('pet_demo_2', { maxHdop: 5, maxSpeedKmh });
+      return (await getGpsTrack('pet_demo_2', DAY)).summary.filteredByReason.JUMP;
+    };
+    const byDefault = await jumps(60);
+    const low = await jumps(10); // las carreras (~18 km/h) pasan a ser saltos
+    const high = await jumps(150); // los saltos más cortos (de 72 km/h en adelante) pasan
+    expect(low).toBeGreaterThan(byDefault);
+    expect(high).toBeLessThan(byDefault);
+    expect(high).toBeGreaterThan(0);
   });
 
   it('mismas validaciones que el backend: 400 con un error por campo (antes que el 404); ajena → 404', async () => {
