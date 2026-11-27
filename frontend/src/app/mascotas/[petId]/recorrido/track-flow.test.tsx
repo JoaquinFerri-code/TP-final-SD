@@ -10,6 +10,7 @@ import { linkDevice } from '@/lib/devices';
 import { mockFetch } from '@/lib/mocks';
 import { DEMO_USER, resetMockUsers } from '@/lib/mocks/auth';
 import { MOCK_VIRTUAL_DEVICE_ID, resetMockDevices } from '@/lib/mocks/devices';
+import { resetMockGpsSettings } from '@/lib/mocks/gpsQuality';
 import { resetMockPets } from '@/lib/mocks/pets';
 import { clearSession, setAccessToken } from '@/lib/session';
 import type { GpsTrackPoint } from '@/lib/types';
@@ -127,6 +128,7 @@ beforeEach(() => {
   resetMockUsers();
   resetMockPets();
   resetMockDevices({ pairingDelayMs: 0 });
+  resetMockGpsSettings();
   clearSession();
   jest.clearAllMocks();
 });
@@ -299,4 +301,111 @@ it('backend de otro grupo sin gps-quality: ni el enlace ni la pantalla, y no se 
   expect(screen.queryByTestId('track-map')).toBeNull();
   expect(calls(/\/gps-/)).toHaveLength(0);
   expect(calls(/\/pets\/pet_demo_2$/)).toHaveLength(0); // ni siquiera pide la mascota
+});
+
+// --- Umbrales del filtro (B9) ------------------------------------------------
+
+function putCalls(): { url: string; body: unknown }[] {
+  return (global.fetch as jest.Mock).mock.calls
+    .filter(([url, init]) => /\/gps-settings$/.test(String(url)) && init?.method === 'PUT')
+    .map(([url, init]) => ({ url: String(url), body: JSON.parse(init.body) }));
+}
+
+/** Número de la fila del resumen (`<dt>` con el texto, `<dd>` al lado). */
+function summaryValue(label: string): number {
+  return Number(screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent);
+}
+
+it('umbrales: muestra los vigentes, valida los rangos en el navegador y al guardar reclasifica el mismo rango', async () => {
+  await loginWithCollar();
+  useBackendThroughFetch(); // todo con los datos de prueba, que clasifican con los umbrales guardados
+  renderTrack();
+
+  expect(await screen.findByText('HDOP máximo 5 · Velocidad máxima 60 km/h', {}, WAIT)).toBeTruthy();
+  expect(screen.getByText(/valores por defecto del servidor/)).toBeTruthy();
+  await screen.findByTestId('track-map', {}, WAIT);
+  const lowBefore = summaryValue('Baja calidad (HDOP alto)');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar umbrales' }));
+  expect(screen.getByText(/Se aplica a todo el recorrido, también al ya pasado/)).toBeTruthy();
+  const hdop = screen.getByLabelText('HDOP máximo') as HTMLInputElement;
+  const speed = screen.getByLabelText('Velocidad máxima (km/h)') as HTMLInputElement;
+  expect(hdop.value).toBe('5');
+  expect(speed.value).toBe('60');
+
+  // Fuera de rango: error en cada campo y no se manda nada.
+  fireEvent.change(hdop, { target: { value: '0,5' } });
+  fireEvent.change(speed, { target: { value: '200' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(screen.getByText('Tiene que estar entre 1 y 20.')).toBeTruthy();
+  expect(screen.getByText('Tiene que estar entre 5 y 150.')).toBeTruthy();
+  expect(hdop.getAttribute('aria-invalid')).toBe('true');
+  expect(speed.getAttribute('aria-invalid')).toBe('true');
+  expect(putCalls()).toHaveLength(0);
+
+  // Válidos: PUT con los dos números y se vuelve a pedir el mismo rango.
+  fireEvent.change(hdop, { target: { value: '2' } });
+  fireEvent.change(speed, { target: { value: '60' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByText(/Umbrales guardados\. Se vuelve a clasificar el recorrido/, {}, WAIT)).toBeTruthy();
+  expect(putCalls()).toEqual([{ url: `${API}/pets/pet_demo_2/gps-settings`, body: { maxHdop: 2, maxSpeedKmh: 60 } }]);
+  await waitFor(() => expect(calls(/\/gps-track/)).toHaveLength(2), WAIT);
+  const [first, second] = calls(/\/gps-track/);
+  expect(second.searchParams.get('from')).toBe(first.searchParams.get('from'));
+  expect(second.searchParams.get('to')).toBe(first.searchParams.get('to'));
+
+  // El recorrido llega clasificado con HDOP máx. 2: más lecturas de baja calidad.
+  await waitFor(() => expect(summaryValue('Baja calidad (HDOP alto)')).toBeGreaterThan(lowBefore), WAIT);
+  expect(screen.getByText('HDOP máximo 2 · Velocidad máxima 60 km/h')).toBeTruthy();
+  expect(screen.getByText(/^Cambiados el /)).toBeTruthy();
+});
+
+it('umbrales: los errores del backend (400) van debajo de cada campo y no se vuelve a pedir el recorrido', async () => {
+  await loginWithCollar();
+  useBackendThroughFetch((path, init) => {
+    if (path.startsWith('/pets/pet_demo_2/gps-track')) return jsonResponse(200, TRACK);
+    if (path === '/pets/pet_demo_2/gps-settings' && init?.method === 'PUT') {
+      return new Response(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Datos inválidos',
+          status: 400,
+          detail: 'Uno o más campos no son válidos',
+          code: 'VALIDATION_ERROR',
+          errors: [
+            { field: 'maxHdop', message: 'maxHdop tiene que ser un número entre 1 y 20' },
+            { field: 'maxSpeedKmh', message: 'maxSpeedKmh tiene que ser un número entre 5 y 150' },
+          ],
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+      );
+    }
+    return undefined;
+  });
+  renderTrack();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Cambiar umbrales' }, WAIT));
+  await screen.findByTestId('track-map', {}, WAIT);
+  fireEvent.change(screen.getByLabelText('HDOP máximo'), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+  const hdopError = await screen.findByText('maxHdop tiene que ser un número entre 1 y 20', {}, WAIT);
+  expect(hdopError.id).toBe(screen.getByLabelText('HDOP máximo').getAttribute('aria-describedby')?.split(' ')[1]);
+  expect(screen.getByText('maxSpeedKmh tiene que ser un número entre 5 y 150')).toBeTruthy();
+  expect(screen.queryByText(/Umbrales guardados/)).toBeNull();
+  expect(calls(/\/gps-track/)).toHaveLength(1);
+});
+
+it('umbrales: un backend con la variante pero sin /gps-settings (404) no rompe el recorrido', async () => {
+  await loginWithCollar();
+  useBackendThroughFetch((path) => {
+    if (path.startsWith('/pets/pet_demo_2/gps-track')) return jsonResponse(200, TRACK);
+    if (path === '/pets/pet_demo_2/gps-settings') return problemResponse(404, 'NOT_FOUND', 'Recurso no encontrado');
+    return undefined;
+  });
+  renderTrack();
+
+  expect(await screen.findByText(/no permite cambiar los umbrales del filtro/, {}, WAIT)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Cambiar umbrales' })).toBeNull();
+  expect(await screen.findByTestId('track-map', {}, WAIT)).toBeTruthy();
 });

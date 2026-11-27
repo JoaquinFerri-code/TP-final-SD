@@ -113,3 +113,14 @@ export type GpsTrack = {
   };
   points: GpsTrackPoint[];
 };
+
+/**
+ * Respuesta de `GET`/`PUT /pets/{petId}/gps-settings` (§5.3, paso B9).
+ * `updatedAt` es `null` si la mascota nunca cambió sus umbrales (valen los del servidor).
+ * Los umbrales en `null` solo si otro backend manda algo que no es un número.
+ */
+export type GpsSettings = {
+  maxHdop: number | null;
+  maxSpeedKmh: number | null;
+  updatedAt: string | null;
+};

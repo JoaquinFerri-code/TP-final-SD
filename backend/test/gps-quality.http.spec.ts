@@ -11,6 +11,7 @@ import { OvenbirdGateway } from '../src/ovenbird/ovenbird.gateway';
 import { PetsModule } from '../src/pets/pets.module';
 import { PrismaModule } from '../src/prisma/prisma.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { createInMemoryGpsSettingsPrisma } from './fakes/in-memory-gps-settings.prisma';
 import { createInMemoryPairingCodesPrisma } from './fakes/in-memory-pairing-codes.prisma';
 import { createInMemoryPetsPrisma } from './fakes/in-memory-pets.prisma';
 import { createInMemoryUsersPrisma } from './fakes/in-memory-users.prisma';
@@ -70,6 +71,7 @@ describe('Variante gps-quality (HTTP)', () => {
       ...createInMemoryUsersPrisma().prisma,
       ...createInMemoryPetsPrisma().prisma,
       ...createInMemoryPairingCodesPrisma().prisma,
+      ...createInMemoryGpsSettingsPrisma().prisma,
     };
     ovenbird = createOvenbirdGatewayMock();
     const moduleRef = await Test.createTestingModule({
@@ -242,6 +244,89 @@ describe('Variante gps-quality (HTTP)', () => {
     }
   });
 
+  describe('GET/PUT /gps-settings (B9)', () => {
+    const settingsPath = (petId: string) =>
+      `/api/v1/pets/${petId}/gps-settings`;
+    const put = (petId: string, body: object, token = ana) =>
+      http.put(settingsPath(petId)).set('Authorization', token).send(body);
+
+    it('sin token → 401 UNAUTHORIZED', async () => {
+      expectProblem(await http.get(settingsPath(anaPet)), 401, 'UNAUTHORIZED');
+      expectProblem(
+        await http.put(settingsPath(anaPet)).send({ maxHdop: 3 }),
+        401,
+        'UNAUTHORIZED',
+      );
+    });
+
+    it('sin fila: GET devuelve los defaults con updatedAt null (también sin collar)', async () => {
+      const res = await get(`/pets/${anaPetSinCollar}/gps-settings`).expect(
+        200,
+      );
+      expect(res.body).toEqual({
+        maxHdop: 5,
+        maxSpeedKmh: 60,
+        updatedAt: null,
+      });
+    });
+
+    it('PUT guarda, GET lo devuelve y /gps-track clasifica con los umbrales nuevos', async () => {
+      const from = '2026-11-22T10:00:00Z';
+      const at = (n: number) => new Date(Date.parse(from) + n * 15_000);
+      ovenbird.getLocationHistory.mockResolvedValue([
+        fakeLocationPoint(at(0), { hdop: 1.2 }),
+        fakeLocationPoint(at(1), { hdop: 7 }),
+      ]);
+      const track = () =>
+        get(
+          `/pets/${anaPet}/gps-track?from=${from}&to=2026-11-22T11:00:00Z`,
+        ).expect(200);
+      expect((await track()).body.summary.filteredByReason.LOW_QUALITY).toBe(1);
+
+      const res = await put(anaPet, { maxHdop: 8 }).expect(200);
+      expect(res.body).toEqual({
+        maxHdop: 8,
+        maxSpeedKmh: 60,
+        updatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+      });
+      expect((await get(`/pets/${anaPet}/gps-settings`)).body).toEqual(
+        res.body,
+      );
+      expect((await track()).body.summary.filteredByReason.LOW_QUALITY).toBe(0);
+    });
+
+    it('fuera de rango, texto o null → 400 VALIDATION_ERROR con el error en cada campo', async () => {
+      const res = await put(anaPet, { maxHdop: 0.5, maxSpeedKmh: 200 });
+      expectProblem(res, 400, 'VALIDATION_ERROR');
+      expect(res.body.errors).toEqual([
+        {
+          field: 'maxHdop',
+          message: 'maxHdop tiene que ser un número entre 1 y 20',
+        },
+        {
+          field: 'maxSpeedKmh',
+          message: 'maxSpeedKmh tiene que ser un número entre 5 y 150',
+        },
+      ]);
+      for (const body of [{ maxHdop: '4' }, { maxHdop: null }]) {
+        const bad = await put(anaPet, body);
+        expectProblem(bad, 400, 'VALIDATION_ERROR');
+        expect(bad.body.errors.map((e: { field: string }) => e.field)).toEqual([
+          'maxHdop',
+        ]);
+      }
+    });
+
+    it('mascota de otro usuario → 404 PET_NOT_FOUND en GET y PUT', async () => {
+      expectProblem(
+        await get(`/pets/${betoPet}/gps-settings`),
+        404,
+        'PET_NOT_FOUND',
+      );
+      expectProblem(await put(betoPet, { maxHdop: 3 }), 404, 'PET_NOT_FOUND');
+    });
+  });
+
   it('Swagger: las dos rutas tienen el tag gps-quality y x-variant: gps-quality', () => {
     const document = SwaggerModule.createDocument(
       app,
@@ -277,5 +362,38 @@ describe('Variante gps-quality (HTTP)', () => {
       ?.parameters ?? []) as { name: string; description?: string }[];
     const includeFiltered = params.find((p) => p.name === 'includeFiltered');
     expect(includeFiltered?.description).toContain('400 VALIDATION_ERROR');
+  });
+
+  it('Swagger: GET y PUT /gps-settings con el tag, x-variant y el aviso de que se aplica a todo el recorrido', () => {
+    const document = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder().build(),
+    );
+    const path = document.paths['/api/v1/pets/{petId}/gps-settings'];
+    for (const operation of [path?.get, path?.put] as unknown as Record<
+      string,
+      unknown
+    >[]) {
+      expect(operation).toBeDefined();
+      expect(operation.tags).toEqual(['gps-quality']);
+      expect(operation['x-variant']).toBe('gps-quality');
+      expect(operation.description).toContain('Se aplica a todo el recorrido');
+      expect(operation.parameters).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ name: 'petId', in: 'path' }),
+        ]),
+      );
+    }
+    const schema = document.components?.schemas?.UpdateGpsSettingsDto as {
+      properties: Record<string, { minimum?: number; maximum?: number }>;
+    };
+    expect(schema.properties.maxHdop).toMatchObject({
+      minimum: 1,
+      maximum: 20,
+    });
+    expect(schema.properties.maxSpeedKmh).toMatchObject({
+      minimum: 5,
+      maximum: 150,
+    });
   });
 });

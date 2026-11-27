@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { Pet } from '@prisma/client';
+import { createInMemoryGpsSettingsPrisma } from '../../test/fakes/in-memory-gps-settings.prisma';
 import { createInMemoryPetsPrisma } from '../../test/fakes/in-memory-pets.prisma';
 import {
   createOvenbirdGatewayMock,
@@ -12,12 +13,14 @@ import { AppProblem } from '../common/errors/app-problem';
 import { translateOvenbirdError } from '../ovenbird/ovenbird.errors';
 import { HistoryPoint, OvenbirdGateway } from '../ovenbird/ovenbird.gateway';
 import { PetsService } from '../pets/pets.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { DayLocationCache, MIN_SYNC_INTERVAL_MS } from './day-location-cache';
 import {
   GpsQualityService,
   resolveTrackRange,
   TRACK_CONTEXT_MS,
 } from './gps-quality.service';
+import { GpsSettingsService } from './gps-settings.service';
 
 const ANA = 'user-ana';
 const BETO = 'user-beto';
@@ -56,6 +59,8 @@ const FAR = { lat: -37.95 };
 describe('GpsQualityService', () => {
   let service: GpsQualityService;
   let petsService: PetsService;
+  let gpsSettings: GpsSettingsService;
+  let prisma: PrismaService;
   let ovenbird: OvenbirdGatewayMock;
   let pets: Pet[];
   let clock: number;
@@ -63,17 +68,22 @@ describe('GpsQualityService', () => {
   beforeEach(() => {
     const fake = createInMemoryPetsPrisma();
     pets = fake.pets;
+    prisma = {
+      ...fake.prisma,
+      ...createInMemoryGpsSettingsPrisma().prisma,
+    } as unknown as PrismaService;
     ovenbird = createOvenbirdGatewayMock();
-    petsService = new PetsService(fake.prisma);
+    petsService = new PetsService(prisma);
     const gateway = ovenbird as unknown as OvenbirdGateway;
     // Sin GPS_MAX_HDOP ni GPS_MAX_SPEED_KMH: umbrales por defecto (5 y 60 km/h).
     const config = { get: () => undefined } as unknown as ConfigService;
+    gpsSettings = new GpsSettingsService(prisma, petsService, config);
     clock = Date.parse(NOW);
     service = new GpsQualityService(
       petsService,
       gateway,
       new DayLocationCache(gateway),
-      config,
+      gpsSettings,
       () => clock,
     );
   });
@@ -520,7 +530,9 @@ describe('GpsQualityService', () => {
         petsService,
         gateway,
         new DayLocationCache(gateway),
-        { get: (key: string) => env[key] } as unknown as ConfigService,
+        new GpsSettingsService(prisma, petsService, {
+          get: (key: string) => env[key],
+        } as unknown as ConfigService),
         () => clock,
       );
       const petId = await newPet(ANA, 'dev-1');
@@ -534,6 +546,63 @@ describe('GpsQualityService', () => {
         LOW_QUALITY: 0,
         JUMP: 0,
       });
+    });
+
+    it('usa los umbrales de la mascota (B9) y los vuelve a aplicar a todo el rango', async () => {
+      const petId = await newPet(ANA, 'dev-1');
+      ovenbird.getLocationHistory.mockResolvedValue(mixedTrack());
+      const before = await service.track(ANA, petId, { from: FROM, to: TO });
+      expect(before.summary.filteredByReason.LOW_QUALITY).toBe(1);
+
+      await gpsSettings.update(ANA, petId, { maxHdop: 10 });
+      const relaxed = await service.track(ANA, petId, { from: FROM, to: TO });
+      expect(relaxed.summary.filteredByReason).toEqual({
+        NO_FIX: 2,
+        LOW_QUALITY: 0,
+        JUMP: 1, // ~5,5 km en 15 s supera cualquier maxSpeedKmh permitido
+      });
+      expect(relaxed.summary.validPoints).toBe(before.summary.validPoints + 1);
+
+      // Más estricto: el HDOP 1,2 de la caminata pasa a ser LOW_QUALITY.
+      await gpsSettings.update(ANA, petId, { maxHdop: 1 });
+      const strict = await service.track(ANA, petId, { from: FROM, to: TO });
+      expect(strict.summary.filteredByReason.LOW_QUALITY).toBeGreaterThan(1);
+    });
+
+    it('los umbrales de otra mascota no cambian la clasificación', async () => {
+      const petId = await newPet(ANA, 'dev-1');
+      const otra = await newPet(ANA, 'dev-2');
+      await gpsSettings.update(ANA, otra, { maxHdop: 10 });
+      ovenbird.getLocationHistory.mockResolvedValue(mixedTrack());
+
+      const result = await service.track(ANA, petId, { from: FROM, to: TO });
+
+      expect(result.summary.filteredByReason.LOW_QUALITY).toBe(1);
+    });
+  });
+
+  describe('umbrales de la mascota en /gps-quality (B9)', () => {
+    it('filteredCount refleja los umbrales nuevos enseguida, sin volver a pedir el historial', async () => {
+      const petId = await newPet(ANA, 'dev-1');
+      ovenbird.getStatus.mockResolvedValue(fakeStatus({ deviceId: 'dev-1' }));
+      ovenbird.getLocationHistory.mockResolvedValue([
+        walk('2026-11-22T10:00:00Z', 0),
+        walk('2026-11-22T10:00:00Z', 1, { hdop: 8 }), // LOW_QUALITY con 5
+        walk('2026-11-22T10:00:00Z', 2, FAR), // JUMP
+        walk('2026-11-22T10:00:00Z', 3),
+      ]);
+      expect((await service.quality(ANA, petId)).filteredCount).toBe(2);
+
+      await gpsSettings.update(ANA, petId, { maxHdop: 10 });
+      clock += 1000; // dentro de los 15 s del caché: no se pide el historial otra vez
+      expect((await service.quality(ANA, petId)).filteredCount).toBe(1);
+
+      await gpsSettings.update(ANA, petId, { maxHdop: 1 });
+      clock += 1000;
+      // Con HDOP máx. 1 se descartan las cuatro (todas tienen HDOP 1,2 u 8).
+      expect((await service.quality(ANA, petId)).filteredCount).toBe(4);
+
+      expect(ovenbird.getLocationHistory).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -9,6 +9,10 @@
  * El backend acepta hasta 7 días, pero un rango largo tarda (24 h ≈ 9 s, 7 días ≈ 1 min,
  * ver la decisión de B8): la pantalla abre con la última hora, avisa antes de pedir un
  * rango largo y, mientras espera, muestra cuánto lleva y deja cancelar.
+ *
+ * Debajo del rango están los umbrales del filtro (B9, `GpsSettingsPanel`): al
+ * guardarlos se vuelve a pedir el último rango, que llega clasificado con los
+ * umbrales nuevos (se aplican a todo el recorrido).
  */
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -38,6 +42,7 @@ import {
 import { getPet } from '@/lib/pets';
 import { toApiError } from '@/lib/problem';
 import type { GpsTrack, Pet } from '@/lib/types';
+import { GpsSettingsPanel } from './GpsSettingsPanel';
 import { TrackMap } from './TrackMap';
 
 /** Cuántos descartados se listan en texto (el resto se ve en el mapa). */
@@ -105,6 +110,8 @@ function TrackContent({ petId }: { petId: string }) {
   const [track, setTrack] = useState<TrackState>({ kind: 'idle' });
   const [showDiscarded, setShowDiscarded] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  /** Último rango pedido (para volver a pedirlo al cambiar los umbrales). `null` si se canceló. */
+  const lastRange = useRef<TrackRange | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -124,6 +131,7 @@ function TrackContent({ petId }: { petId: string }) {
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
+    lastRange.current = range;
     setTrack({ kind: 'loading', range, startedAt: Date.now() });
     getGpsTrack(petId, range, controller.signal)
       .then((result) => setTrack({ kind: 'ok', track: result, range }))
@@ -138,7 +146,16 @@ function TrackContent({ petId }: { petId: string }) {
   function cancel() {
     abort.current?.abort();
     abort.current = null;
+    lastRange.current = null;
     setTrack({ kind: 'idle', cancelled: true });
+  }
+
+  /** Umbrales guardados: se vuelve a pedir el mismo rango para verlo clasificado de nuevo. */
+  function settingsSaved(): string {
+    const range = lastRange.current;
+    if (!range) return 'Umbrales guardados. Tocá "Ver recorrido" para verlo con los valores nuevos.';
+    load(range);
+    return `Umbrales guardados. Se vuelve a clasificar el recorrido del ${formatDateTime(range.from.toISOString())} al ${formatDateTime(range.to.toISOString())} con los valores nuevos.`;
   }
 
   const hasDevice = petState.kind === 'ok' && Boolean(petState.pet.deviceId);
@@ -259,6 +276,8 @@ function TrackContent({ petId }: { petId: string }) {
           </button>
         </div>
       </form>
+
+      <GpsSettingsPanel petId={pet.id} onSaved={settingsSaved} />
 
       {track.kind === 'loading' && (
         <div className="track-loading">

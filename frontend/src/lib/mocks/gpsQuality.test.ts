@@ -2,11 +2,12 @@ import { api } from '../api';
 import { loginRequest } from '../auth';
 import { linkDevice } from '../devices';
 import { getGpsQuality, getGpsTrack } from '../gpsQuality';
+import { getGpsSettings, updateGpsSettings } from '../gpsSettings';
 import { ApiError } from '../problem';
 import { clearSession, setAccessToken } from '../session';
 import { DEMO_USER, resetMockUsers } from './auth';
 import { MOCK_VIRTUAL_DEVICE_ID, resetMockDevices } from './devices';
-import { mockReading } from './gpsQuality';
+import { mockReading, resetMockGpsSettings } from './gpsQuality';
 import { resetMockPets } from './pets';
 
 function rejection(promise: Promise<unknown>): Promise<ApiError> {
@@ -27,6 +28,7 @@ beforeEach(async () => {
   resetMockUsers();
   resetMockPets();
   resetMockDevices({ pairingDelayMs: 0 });
+  resetMockGpsSettings();
   setAccessToken((await loginRequest(DEMO_USER)).accessToken);
 });
 
@@ -82,5 +84,48 @@ describe('calidad de GPS de prueba', () => {
       query: { from: '2026-11-26T00:00:00Z', to: '2026-11-26T06:00:00Z' },
     });
     expect(onlyValid.points.every((p) => !p.filtered)).toBe(true);
+  });
+});
+
+describe('umbrales de prueba (B9)', () => {
+  const DAY = { from: new Date('2026-11-26T00:00:00.000Z'), to: new Date('2026-11-27T00:00:00.000Z') };
+
+  it('sin cambios: los defaults con updatedAt null, también sin collar', async () => {
+    expect(await getGpsSettings('pet_demo_2')).toEqual({ maxHdop: 5, maxSpeedKmh: 60, updatedAt: null });
+  });
+
+  it('PUT guarda solo lo que vino y el recorrido se vuelve a clasificar con el maxHdop nuevo', async () => {
+    await linkDevice('pet_demo_2', MOCK_VIRTUAL_DEVICE_ID);
+    const before = await getGpsTrack('pet_demo_2', DAY);
+
+    const relaxed = await updateGpsSettings('pet_demo_2', { maxHdop: 10, maxSpeedKmh: 60 });
+    expect(relaxed).toMatchObject({ maxHdop: 10, maxSpeedKmh: 60 });
+    expect(relaxed.updatedAt).not.toBeNull();
+    const afterRelaxed = await getGpsTrack('pet_demo_2', DAY);
+    expect(afterRelaxed.summary.filteredByReason.LOW_QUALITY).toBe(0);
+    expect(afterRelaxed.summary.validPoints).toBeGreaterThan(before.summary.validPoints);
+    expect(afterRelaxed.summary.filteredByReason.JUMP).toBeGreaterThan(0); // el salto sigue siendo salto
+
+    await updateGpsSettings('pet_demo_2', { maxHdop: 2, maxSpeedKmh: 60 });
+    const strict = await getGpsTrack('pet_demo_2', DAY);
+    expect(strict.summary.filteredByReason.LOW_QUALITY).toBeGreaterThan(before.summary.filteredByReason.LOW_QUALITY);
+    expect(await getGpsSettings('pet_demo_2')).toMatchObject({ maxHdop: 2, maxSpeedKmh: 60 });
+
+    // También filteredCount de /gps-quality.
+    expect(mockReading(23, { maxHdop: 10, maxSpeedKmh: 60 }).filtered).toBe(false);
+    expect(mockReading(23).reason).toBe('LOW_QUALITY');
+  });
+
+  it('mismas validaciones que el backend: 400 con un error por campo (antes que el 404); ajena → 404', async () => {
+    const path = '/pets/pet_demo_2/gps-settings';
+    const error = await rejection(api.put(path, { maxHdop: 0.5, maxSpeedKmh: 151 }));
+    expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+    expect(error.errors.map((e) => e.field)).toEqual(['maxHdop', 'maxSpeedKmh']);
+    for (const body of [{ maxHdop: '4' }, { maxHdop: null }]) {
+      expect((await rejection(api.put(path, body))).errors.map((e) => e.field)).toEqual(['maxHdop']);
+    }
+    expect(await rejection(api.put('/pets/pet_otro/gps-settings', { maxHdop: 0 }))).toMatchObject({ status: 400 });
+    expect(await rejection(getGpsSettings('pet_otro'))).toMatchObject({ status: 404, code: 'PET_NOT_FOUND' });
+    expect(await rejection(api.put('/pets/pet_otro/gps-settings', { maxHdop: 3 }))).toMatchObject({ status: 404 });
   });
 });

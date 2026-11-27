@@ -22,7 +22,7 @@ import {
 import { GpsQualityService } from './gps-quality.service';
 
 /** Extensión que marca las rutas de nuestra variante en Swagger (acuerdo común, Parte III). */
-const VARIANT = ApiExtension('x-variant', 'gps-quality');
+export const VARIANT = ApiExtension('x-variant', 'gps-quality');
 
 @ApiTags('gps-quality')
 @ApiBearerAuth()

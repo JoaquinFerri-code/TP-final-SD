@@ -9,6 +9,12 @@
  * pisan dan lo mismo. Algunos vienen mal a propósito para ver el filtro:
  * cada 97 min sin fix (no va en `points`, pero cuenta), cada 23 min con HDOP alto y
  * cada 37 min un salto de ~5 km.
+ *
+ * También imitan `GET`/`PUT /pets/{petId}/gps-settings` (paso B9), en memoria. Como
+ * en el backend, los umbrales se aplican a todo el recorrido: `LOW_QUALITY` sale de
+ * comparar el HDOP de cada lectura (1 a 2,2, y 7,5 las malas) con el `maxHdop` de la
+ * mascota. El salto (~5 km en 1 min, unos 300 km/h) supera cualquier `maxSpeedKmh`
+ * permitido (máx. 150), así que siempre es `JUMP`.
  */
 import type { FieldError } from '../problem';
 import type { GpsAccuracy, GpsFilterReason, GpsTrackPoint } from '../types';
@@ -26,14 +32,35 @@ const ISO_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2
 
 type MockReading = Omit<GpsTrackPoint, 'lat' | 'lon'> & { lat: number | null; lon: number | null };
 
+type Thresholds = { maxHdop: number; maxSpeedKmh: number };
+type StoredSettings = Thresholds & { updatedAt: string };
+
+/** Los defaults de `GPS_MAX_HDOP` y `GPS_MAX_SPEED_KMH` del backend. */
+export const MOCK_DEFAULT_GPS_SETTINGS: Readonly<Thresholds> = Object.freeze({ maxHdop: 5, maxSpeedKmh: 60 });
+const SETTINGS_RANGES: Record<keyof Thresholds, { min: number; max: number }> = {
+  maxHdop: { min: 1, max: 20 },
+  maxSpeedKmh: { min: 5, max: 150 },
+};
+
+let settingsByPet = new Map<string, StoredSettings>();
+
+/** Borra los umbrales guardados (todas las mascotas vuelven a los defaults). */
+export function resetMockGpsSettings(): void {
+  settingsByPet = new Map();
+}
+
+function thresholdsOf(petId: string): Thresholds {
+  return settingsByPet.get(petId) ?? MOCK_DEFAULT_GPS_SETTINGS;
+}
+
 function accuracyFor(hdop: number): GpsAccuracy {
   if (hdop <= 2) return 'HIGH';
   if (hdop <= 5) return 'MEDIUM';
   return 'LOW';
 }
 
-/** Lectura del minuto `n` (minutos desde 1970), ya clasificada. */
-export function mockReading(n: number): MockReading {
+/** Lectura del minuto `n` (minutos desde 1970), clasificada con los umbrales dados. */
+export function mockReading(n: number, settings: Thresholds = MOCK_DEFAULT_GPS_SETTINGS): MockReading {
   const ts = new Date(n * MINUTE).toISOString();
   if (n % 97 === 0) {
     return { lat: null, lon: null, ts, hdop: null, fix: 'none', accuracyM: null, accuracy: 'NONE', filtered: true, reason: 'NO_FIX' };
@@ -41,16 +68,13 @@ export function mockReading(n: number): MockReading {
   const angle = n / 30;
   let lat = -38.0055 + 0.002 * Math.sin(angle);
   const lon = -57.5426 + 0.002 * Math.cos(angle);
-  let hdop = 1 + (n % 5) * 0.3;
+  const hdop = n % 23 === 0 ? 7.5 : Math.round((1 + (n % 5) * 0.3) * 10) / 10;
+  const jump = n % 37 === 0;
+  if (jump) lat += 0.05;
+  // Mismo orden que el backend: primero el HDOP, después el salto.
   let reason: GpsFilterReason | undefined;
-  if (n % 23 === 0) {
-    hdop = 7.5;
-    reason = 'LOW_QUALITY';
-  } else if (n % 37 === 0) {
-    lat += 0.05;
-    reason = 'JUMP';
-  }
-  hdop = Math.round(hdop * 10) / 10;
+  if (hdop > settings.maxHdop) reason = 'LOW_QUALITY';
+  else if (jump) reason = 'JUMP';
   return {
     lat,
     lon,
@@ -64,9 +88,9 @@ export function mockReading(n: number): MockReading {
   };
 }
 
-function readingsBetween(from: number, to: number): MockReading[] {
+function readingsBetween(from: number, to: number, settings: Thresholds): MockReading[] {
   const out: MockReading[] = [];
-  for (let n = Math.ceil(from / MINUTE); n * MINUTE <= to; n++) out.push(mockReading(n));
+  for (let n = Math.ceil(from / MINUTE); n * MINUTE <= to; n++) out.push(mockReading(n, settings));
   return out;
 }
 
@@ -87,8 +111,9 @@ export function quality(req: MockRequest): Response {
   if (pet instanceof Response) return pet;
   const now = Date.now();
   const since = Math.floor((now - AR_OFFSET_MS) / DAY) * DAY + AR_OFFSET_MS;
-  const last = mockReading(Math.floor(now / MINUTE));
-  const filteredCount = readingsBetween(since, now).filter((r) => r.filtered).length;
+  const settings = thresholdsOf(pet.petId);
+  const last = mockReading(Math.floor(now / MINUTE), settings);
+  const filteredCount = readingsBetween(since, now, settings).filter((r) => r.filtered).length;
   return json(200, {
     petId: pet.petId,
     deviceId: pet.deviceId,
@@ -132,7 +157,7 @@ export function track(req: MockRequest): Response {
   const to = toAt ?? Date.now();
   const from = fromAt ?? to - DAY;
   const includeFiltered = include[0] === 'true';
-  const readings = readingsBetween(from, to);
+  const readings = readingsBetween(from, to, thresholdsOf(pet.petId));
   const filteredByReason: Record<GpsFilterReason, number> = { NO_FIX: 0, LOW_QUALITY: 0, JUMP: 0 };
   for (const r of readings) if (r.reason) filteredByReason[r.reason]++;
   const points = readings.filter(
@@ -149,4 +174,53 @@ export function track(req: MockRequest): Response {
     },
     points,
   });
+}
+
+// --- Umbrales (B9) -----------------------------------------------------------
+
+function publicSettings(petId: string) {
+  const stored = settingsByPet.get(petId);
+  return stored ? { ...stored } : { ...MOCK_DEFAULT_GPS_SETTINGS, updatedAt: null };
+}
+
+/** Mascota del usuario (con o sin collar: los umbrales no lo necesitan), o el error. */
+function ownedPetId(req: MockRequest): string | Response {
+  const user = userFromToken(req.token);
+  if (!user) return unauthorized();
+  const pet = findOwnedMockPet(req.params.petId, user.id);
+  return pet ? pet.id : petNotFound();
+}
+
+export function getSettings(req: MockRequest): Response {
+  const petId = ownedPetId(req);
+  if (petId instanceof Response) return petId;
+  return json(200, publicSettings(petId));
+}
+
+/** Como el backend: `400` antes que `404`, un mensaje por campo, `null` o texto no valen. */
+export function putSettings(req: MockRequest): Response {
+  const user = userFromToken(req.token);
+  if (!user) return unauthorized();
+  const data = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {};
+  const errors: FieldError[] = [];
+  const changes: Partial<Thresholds> = {};
+  for (const field of Object.keys(SETTINGS_RANGES) as (keyof Thresholds)[]) {
+    const value = data[field];
+    if (value === undefined) continue;
+    const { min, max } = SETTINGS_RANGES[field];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+      errors.push({ field, message: `${field} tiene que ser un número entre ${min} y ${max}` });
+    } else {
+      changes[field] = value;
+    }
+  }
+  if (errors.length > 0) {
+    return problem(400, 'VALIDATION_ERROR', 'Datos inválidos', 'Uno o más campos no son válidos', errors);
+  }
+  const petId = ownedPetId(req);
+  if (petId instanceof Response) return petId;
+  if (Object.keys(changes).length > 0) {
+    settingsByPet.set(petId, { ...thresholdsOf(petId), ...changes, updatedAt: new Date().toISOString() });
+  }
+  return json(200, publicSettings(petId));
 }

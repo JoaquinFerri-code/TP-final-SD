@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Pet } from '@prisma/client';
 import { AppProblem, FieldError } from '../common/errors/app-problem';
 import { invalidFields } from '../common/errors/validation';
@@ -15,7 +14,6 @@ import {
   FILTER_REASONS,
   FilterReason,
   GpsSettings,
-  gpsSettingsFromEnv,
   JUMP_MAX_GAP_MS,
   readingQuality,
   toGpsReading,
@@ -28,6 +26,7 @@ import {
   GpsTrackQueryDto,
   GpsTrackSummaryDto,
 } from './gps-quality.dto';
+import { GpsSettingsService } from './gps-settings.service';
 import {
   DAY_MS,
   HOUR_MS,
@@ -105,25 +104,24 @@ function isoError(field: 'from' | 'to'): FieldError {
 @Injectable()
 export class GpsQualityService {
   private readonly logger = new Logger(GpsQualityService.name);
-  private readonly settings: GpsSettings;
   private readonly now: Clock;
 
   constructor(
     private readonly pets: PetsService,
     private readonly ovenbird: OvenbirdGateway,
     private readonly dayCache: DayLocationCache,
-    config: ConfigService,
+    private readonly gpsSettings: GpsSettingsService,
     @Optional() @Inject(GPS_CLOCK) clock?: Clock,
   ) {
-    // B9 (opcional) va a usar los umbrales de la mascota si los tiene.
-    this.settings = gpsSettingsFromEnv((key) => config.get(key));
     this.now = clock ?? Date.now;
   }
 
   /**
    * Calidad de la última `location` (de `devices.status`) y descartados del día.
    * `filteredCount` sale del historial desde las 00:00 hora argentina (más 10 min de
-   * contexto antes, que no se cuentan), a través del caché del día.
+   * contexto antes, que no se cuentan), a través del caché del día. El caché guarda
+   * puntos crudos y se clasifica en cada consulta con los umbrales de la mascota
+   * (B9), así que un cambio de umbrales se refleja en la consulta siguiente.
    */
   async quality(userId: string, petId: string): Promise<GpsQualityDto> {
     const pet = await this.pets.findOwnedPetOrThrow(userId, petId);
@@ -131,16 +129,17 @@ export class GpsQualityService {
     const now = this.now();
     const since = startOfArgentineDay(now);
 
-    const [status, dayPoints] = await Promise.all([
+    const [status, dayPoints, settings] = await Promise.all([
       this.ovenbird.getStatus(deviceId),
       this.dayCache.pointsSince(
         deviceId,
         new Date(since.getTime() - TRACK_CONTEXT_MS),
         now,
       ),
+      this.gpsSettings.forPet(pet.id),
     ]);
 
-    const filteredCount = this.classify(dayPoints).filter(
+    const filteredCount = this.classify(dayPoints, settings).filter(
       (point) => point.filtered && point.ts.getTime() >= since.getTime(),
     ).length;
 
@@ -157,7 +156,7 @@ export class GpsQualityService {
    * Recorrido clasificado entre `from` y `to` (incluidos). Pide el historial con 10
    * min de contexto antes de `from`. El resumen cuenta todos los puntos del rango;
    * `points` lleva solo los válidos (o todos con `includeFiltered`), y nunca los que
-   * llegaron sin `lat`/`lon`.
+   * llegaron sin `lat`/`lon`. Clasifica con los umbrales de la mascota (B9).
    */
   async track(
     userId: string,
@@ -168,12 +167,15 @@ export class GpsQualityService {
     const pet = await this.pets.findOwnedPetOrThrow(userId, petId);
     const deviceId = linkedDeviceOrThrow(pet);
 
-    const history = await this.ovenbird.getLocationHistory(
-      deviceId,
-      new Date(from.getTime() - TRACK_CONTEXT_MS),
-      to,
-    );
-    const inRange = this.classify(history).filter(
+    const [history, settings] = await Promise.all([
+      this.ovenbird.getLocationHistory(
+        deviceId,
+        new Date(from.getTime() - TRACK_CONTEXT_MS),
+        to,
+      ),
+      this.gpsSettings.forPet(pet.id),
+    ]);
+    const inRange = this.classify(history, settings).filter(
       (point) =>
         point.ts.getTime() >= from.getTime() &&
         point.ts.getTime() <= to.getTime(),
@@ -195,15 +197,18 @@ export class GpsQualityService {
     };
   }
 
-  /** Clasifica con los umbrales vigentes. Un punto con `ts` inválido no se puede ubicar: se ignora. */
-  private classify(points: readonly HistoryPoint[]): ClassifiedPoint[] {
+  /** Clasifica con los umbrales dados. Un punto con `ts` inválido no se puede ubicar: se ignora. */
+  private classify(
+    points: readonly HistoryPoint[],
+    settings: GpsSettings,
+  ): ClassifiedPoint[] {
     const valid = points.filter((p) => Number.isFinite(p.ts.getTime()));
     if (valid.length < points.length) {
       this.logger.warn(
         `Historial con ${points.length - valid.length} punto(s) sin ts válido; se ignoran`,
       );
     }
-    return classifyTrack(valid.map(toGpsReading), this.settings);
+    return classifyTrack(valid.map(toGpsReading), settings);
   }
 }
 

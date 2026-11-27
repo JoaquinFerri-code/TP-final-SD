@@ -49,6 +49,8 @@ export const handlers: MockHandler[] = [
   { method: 'POST', path: '/embed-token', handle: devices.embedToken },
   { method: 'GET', path: '/pets/:petId/gps-quality', handle: gpsQuality.quality },
   { method: 'GET', path: '/pets/:petId/gps-track', handle: gpsQuality.track },
+  { method: 'GET', path: '/pets/:petId/gps-settings', handle: gpsQuality.getSettings },
+  { method: 'PUT', path: '/pets/:petId/gps-settings', handle: gpsQuality.putSettings },
 ];
 
 /**
