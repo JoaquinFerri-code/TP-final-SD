@@ -328,7 +328,8 @@ Paso 0 (todos)
   - `settings` por defecto desde `GPS_MAX_HDOP` y `GPS_MAX_SPEED_KMH`.
 - **Listo cuando:** pruebas Jest con al menos estos casos: sin fix, lat/lon fuera de rango, HDOP alto, HDOP `null`, fix 2D, un salto aislado (el punto siguiente correcto **no** se marca), salto después de más de 10 min (no se marca), lista vacía.
 
-### B8 · Endpoints de la variante · P2 · ⬜
+### B8 · Endpoints de la variante · P2 · 🔄
+- **Responsable:** Laura Tolaba
 - **Depende de:** B5 y B7.
 - **Leer antes:** `docs/API_Calidad_GPS.md` §5.1, §5.2 y §6.
 - **Hacer:**
