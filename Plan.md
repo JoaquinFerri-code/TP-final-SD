@@ -380,7 +380,8 @@ Paso 0 (todos)
 - **Hacer:** listado paginado, alta, edición y baja (con confirmación propia, no `window.confirm`). Estados de carga, vacío y error.
 - **Listo cuando:** CRUD completo funcionando contra el backend o los datos de prueba.
 
-### F4 · Emparejar y vincular collar · P3 · ⬜
+### F4 · Emparejar y vincular collar · P3 · 🔄
+- **Responsable:** Laura Tolaba
 - **Depende de:** F3 (y B5).
 - **Leer antes:** `docs/ESPECIFICACION...` §7 (Dispositivos).
 - **Hacer:**
