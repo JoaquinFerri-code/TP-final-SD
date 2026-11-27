@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppProblem } from '../common/errors/app-problem';
+import { invalidFields } from '../common/errors/validation';
 import { OvenbirdGateway } from '../ovenbird/ovenbird.gateway';
 import { PetsService } from '../pets/pets.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,18 +32,12 @@ export function deviceNotOwned(): AppProblem {
 }
 
 function tooManyDevices(): AppProblem {
-  return new AppProblem(
-    400,
-    'VALIDATION_ERROR',
-    'Datos inválidos',
-    'Uno o más campos no son válidos',
-    [
-      {
-        field: 'deviceIds',
-        message: `deviceIds y el collar de petId suman más de ${EMBED_MAX_DEVICES} dispositivos`,
-      },
-    ],
-  );
+  return invalidFields([
+    {
+      field: 'deviceIds',
+      message: `deviceIds y el collar de petId suman más de ${EMBED_MAX_DEVICES} dispositivos`,
+    },
+  ]);
 }
 
 /** `ttlS` redondeado y limitado a 1..3600; sin valor → 900. */

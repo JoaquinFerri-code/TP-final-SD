@@ -126,6 +126,10 @@ export class UpdatePetDto {
 
 /** Parámetro `{petId}` de la ruta. Cualquier ID que no sea del usuario termina en 404. */
 export class PetIdParamDto {
+  @ApiProperty({
+    description: 'ID de la mascota',
+    example: 'clx1a2b3c0000abcd1234efgh',
+  })
   @IsString()
   @IsNotEmpty()
   petId!: string;

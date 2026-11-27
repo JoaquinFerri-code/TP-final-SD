@@ -16,14 +16,22 @@ export function toFieldErrors(
   });
 }
 
-export function validationProblem(errors: ValidationError[]): AppProblem {
+/**
+ * `400 VALIDATION_ERROR` con la lista de campos. Lo usan el `ValidationPipe` y las
+ * validaciones que hacen los servicios (las que dependen de más de un campo).
+ */
+export function invalidFields(errors: FieldError[]): AppProblem {
   return new AppProblem(
     400,
     'VALIDATION_ERROR',
     'Datos inválidos',
     'Uno o más campos no son válidos',
-    toFieldErrors(errors),
+    errors,
   );
+}
+
+export function validationProblem(errors: ValidationError[]): AppProblem {
+  return invalidFields(toFieldErrors(errors));
 }
 
 /** `ValidationPipe` con la configuración del acuerdo común y errores RFC 9457. */
