@@ -18,6 +18,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
+import { MapFrame } from '@/components/MapFrame';
+import { PageBand } from '@/components/PageBand';
 import { useHasVariant } from '@/components/SessionProvider';
 import { getConfig } from '@/lib/config';
 import { GPS_VARIANT } from '@/lib/gpsQuality';
@@ -119,8 +121,8 @@ function LiveMap({
   }
 
   return (
-    <div className="map-layout">
-      <div className="map-side">
+    <div className="split-layout">
+      <div className="split-side card map-side">
         <p className="field-hint">
           Elegí una mascota para centrarla en el mapa.
         </p>
@@ -152,7 +154,7 @@ function LiveMap({
           </p>
         )}
       </div>
-      <div className="map-main">
+      <div className="split-main map-main">
         {mocks ? (
           <>
             <MockNotice />
@@ -160,7 +162,7 @@ function LiveMap({
           </>
         ) : (
           <OvenbirdProvider baseUrl={ovenbirdUrl} getToken={getToken}>
-            <div className="map-frame">
+            <MapFrame>
               <DeviceMap
                 deviceIds={deviceIds}
                 followDeviceId={selected.deviceId as string}
@@ -168,7 +170,7 @@ function LiveMap({
                 onMarkerClick={selectByDevice}
                 zones={gps ? zones : undefined}
               />
-            </div>
+            </MapFrame>
             <PetLive key={selected.id} pet={petRef} gps={gps} onZone={onZone} />
           </OvenbirdProvider>
         )}
@@ -219,19 +221,20 @@ export function MapScreen() {
   }, [attempt]);
 
   return (
-    <section className="card">
-      <h1 className="title-with-icon">
-        <IconCircle icon="pin" tone="mint" />
-        Mapa
-      </h1>
-      {state.kind === 'loading' && <Loading label="Cargando el mapa…" />}
-      {state.kind === 'error' && (
-        <ErrorMessage
-          error={state.error}
-          onRetry={() => setAttempt((n) => n + 1)}
-        />
+    <section className="screen">
+      <PageBand title="Mapa" icon="map" />
+      {state.kind !== 'ok' && (
+        <div className="card">
+          {state.kind === 'loading' && <Loading label="Cargando el mapa…" />}
+          {state.kind === 'error' && (
+            <ErrorMessage
+              error={state.error}
+              onRetry={() => setAttempt((n) => n + 1)}
+            />
+          )}
+          {state.kind === 'empty' && <NoDevices />}
+        </div>
       )}
-      {state.kind === 'empty' && <NoDevices />}
       {state.kind === 'ok' && (
         <LiveMap pets={state.pets} token={state.token} mocks={mocks} />
       )}

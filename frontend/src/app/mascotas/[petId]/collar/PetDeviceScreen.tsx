@@ -12,8 +12,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
+import { PageBand } from '@/components/PageBand';
 import {
   createPairingCode,
   describeLinkError,
@@ -141,8 +141,11 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
 
   if (petState.kind === 'loading') {
     return (
-      <section className="card">
-        <Loading label="Cargando la mascota…" />
+      <section className="screen">
+        <PageBand title="Collar" icon="collar" />
+        <div className="card">
+          <Loading label="Cargando la mascota…" />
+        </div>
       </section>
     );
   }
@@ -151,13 +154,15 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
     const error = petState.kind === 'error' ? petState.error : null;
     const notFound = toApiError(error).status === 404;
     return (
-      <section className="card">
-        <h1>Collar</h1>
-        <ErrorMessage
-          error={error}
-          onRetry={notFound ? undefined : () => setAttempt((n) => n + 1)}
-        />
-        <Link href="/mascotas">Volver a Mis mascotas</Link>
+      <section className="screen">
+        <PageBand title="Collar" icon="collar" />
+        <div className="card">
+          <ErrorMessage
+            error={error}
+            onRetry={notFound ? undefined : () => setAttempt((n) => n + 1)}
+          />
+          <Link href="/mascotas">Volver a Mis mascotas</Link>
+        </div>
       </section>
     );
   }
@@ -236,20 +241,17 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
   }
 
   return (
-    <section className="card">
+    <section className="screen">
       <p className="back-link">
         <Link href="/mascotas">← Mis mascotas</Link>
       </p>
-      <h1 className="title-with-icon">
-        <IconCircle icon="collar" tone="pink" />
-        Collar de {current.name}
-      </h1>
+      <PageBand title={`Collar de ${current.name}`} icon="collar" />
 
       <p className="notice" role="status" aria-live="polite">
         {notice}
       </p>
 
-      <section className="screen-section" aria-labelledby="current-title">
+      <section className="card screen-section" aria-labelledby="current-title">
         <h2 id="current-title">Collar actual</h2>
         {current.deviceId ? (
           <div className="device-current">
@@ -286,7 +288,10 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
       </section>
 
       {!current.deviceId && (
-        <section className="screen-section" aria-labelledby="pairing-title">
+        <section
+          className="card screen-section"
+          aria-labelledby="pairing-title"
+        >
           <h2 id="pairing-title">Emparejar un collar nuevo</h2>
           {!pairing && (
             <>
@@ -354,7 +359,7 @@ export function PetDeviceScreen({ petId }: { petId: string }) {
         </section>
       )}
 
-      <section className="screen-section" aria-labelledby="devices-title">
+      <section className="card screen-section" aria-labelledby="devices-title">
         <div className="page-head">
           <h2 id="devices-title">Collares disponibles</h2>
           <button

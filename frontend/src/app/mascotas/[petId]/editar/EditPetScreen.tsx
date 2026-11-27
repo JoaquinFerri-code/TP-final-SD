@@ -9,12 +9,22 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Loading } from '@/components/Loading';
-import { getPet, petToForm, updatePet, updatePetBody, type PetFormValues } from '@/lib/pets';
+import { PageBand } from '@/components/PageBand';
+import {
+  getPet,
+  petToForm,
+  updatePet,
+  updatePetBody,
+  type PetFormValues,
+} from '@/lib/pets';
 import { toApiError } from '@/lib/problem';
 import type { Pet } from '@/lib/types';
 import { PetForm } from '../../PetForm';
 
-type State = { kind: 'loading' } | { kind: 'ok'; pet: Pet } | { kind: 'error'; error: unknown };
+type State =
+  | { kind: 'loading' }
+  | { kind: 'ok'; pet: Pet }
+  | { kind: 'error'; error: unknown };
 
 export function EditPetScreen({ petId }: { petId: string }) {
   const router = useRouter();
@@ -29,15 +39,19 @@ export function EditPetScreen({ petId }: { petId: string }) {
     getPet(petId, controller.signal)
       .then((pet) => setState({ kind: 'ok', pet }))
       .catch((error) => {
-        if (!(error instanceof Error && error.name === 'AbortError')) setState({ kind: 'error', error });
+        if (!(error instanceof Error && error.name === 'AbortError'))
+          setState({ kind: 'error', error });
       });
     return () => controller.abort();
   }, [petId, attempt]);
 
   if (state.kind === 'loading') {
     return (
-      <section className="card form-card">
-        <Loading label="Cargando la mascota…" />
+      <section className="screen screen-narrow">
+        <PageBand title="Editar mascota" icon="paw" />
+        <div className="card">
+          <Loading label="Cargando la mascota…" />
+        </div>
       </section>
     );
   }
@@ -45,11 +59,16 @@ export function EditPetScreen({ petId }: { petId: string }) {
   if (state.kind === 'error') {
     const notFound = toApiError(state.error).status === 404;
     return (
-      <section className="card form-card">
-        <h1>Editar mascota</h1>
-        {/* 404: no se reintenta, no va a aparecer. */}
-        <ErrorMessage error={state.error} onRetry={notFound ? undefined : retry} />
-        <Link href="/mascotas">Volver a Mis mascotas</Link>
+      <section className="screen screen-narrow">
+        <PageBand title="Editar mascota" icon="paw" />
+        <div className="card">
+          {/* 404: no se reintenta, no va a aparecer. */}
+          <ErrorMessage
+            error={state.error}
+            onRetry={notFound ? undefined : retry}
+          />
+          <Link href="/mascotas">Volver a Mis mascotas</Link>
+        </div>
       </section>
     );
   }
@@ -63,15 +82,17 @@ export function EditPetScreen({ petId }: { petId: string }) {
   }
 
   return (
-    <section className="card form-card">
-      <h1>Editar a {state.pet.name}</h1>
-      <PetForm
-        key={state.pet.id}
-        initial={initial}
-        submitLabel="Guardar cambios"
-        busyLabel="Guardando…"
-        onSubmit={save}
-      />
+    <section className="screen screen-narrow">
+      <PageBand title={`Editar a ${state.pet.name}`} icon="paw" />
+      <div className="card">
+        <PetForm
+          key={state.pet.id}
+          initial={initial}
+          submitLabel="Guardar cambios"
+          busyLabel="Guardando…"
+          onSubmit={save}
+        />
+      </div>
     </section>
   );
 }

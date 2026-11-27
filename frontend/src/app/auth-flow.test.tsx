@@ -8,8 +8,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
-import { AppHeader } from '@/components/AppHeader';
+import { AppSidebar } from '@/components/AppSidebar';
 import { AuthLayout } from '@/components/AuthLayout';
 import { SessionProvider, useHasVariant } from '@/components/SessionProvider';
 import { AUTH_PANEL_TITLE } from '@/lib/brand';
@@ -45,7 +46,7 @@ function VariantProbe() {
 function renderApp(page: React.ReactNode) {
   return render(
     <SessionProvider>
-      <AppHeader />
+      <AppSidebar />
       <VariantProbe />
       {page}
     </SessionProvider>,
@@ -90,7 +91,21 @@ it('registrarse, ver "Mis mascotas" vacío y salir', async () => {
   expect(
     await screen.findByText('Todavía no cargaste ninguna mascota.', {}, WAIT),
   ).toBeTruthy();
-  expect(screen.getByText('Ana Pérez')).toBeTruthy(); // nombre en el encabezado (de /auth/me)
+  expect(screen.getByText('Ana Pérez')).toBeTruthy(); // nombre en la barra lateral (de /auth/me)
+  const nav = within(screen.getByRole('navigation', { name: 'Principal' }));
+  expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Mis mascotas',
+    'Mapa',
+    'Diagnóstico',
+  ]);
+  expect(
+    nav
+      .getByRole('link', { name: 'Mis mascotas' })
+      .getAttribute('aria-current'),
+  ).toBe('page');
+  expect(
+    nav.getByRole('link', { name: 'Mapa' }).getAttribute('aria-current'),
+  ).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
   expect(getAccessToken()).toBeNull();
@@ -118,7 +133,7 @@ it('login: valida en el navegador, muestra credenciales incorrectas y entra volv
     </AuthLayout>,
   );
 
-  // Sin encabezado: el logo, con el nombre de la app, está en el panel coral.
+  // Sin barra lateral: el logo, con el nombre de la app, está en el panel coral.
   expect(screen.queryByRole('banner')).toBeNull();
   expect(
     screen
@@ -151,7 +166,7 @@ it('login: valida en el navegador, muestra credenciales incorrectas y entra volv
   );
 });
 
-it('sin sesión, el encabezado ofrece entrar o crear cuenta y marca la sección actual', async () => {
+it('sin sesión, la barra lateral ofrece entrar o crear cuenta y marca la sección actual', async () => {
   pathname = '/diagnostico';
   renderApp(null);
 

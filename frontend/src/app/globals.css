@@ -30,6 +30,8 @@
   --brand: #d63d2e;
   /* Panel coral del login y el registro (con texto blanco). */
   --auth-panel: #d63d2e;
+  /* Texto coral del botón blanco de la franja, al pasar el mouse. */
+  --auth-panel-strong: #a82a1e;
   --brand-hover: #b93224;
   --on-brand: #ffffff;
   --brand-text: #c2352a;
@@ -62,6 +64,7 @@
   --mint-soft: #effaf4;
 
   --radius: 22px;
+  --radius-xl: 28px;
   --radius-sm: 14px;
   --shadow:
     0 6px 20px rgba(120, 72, 40, 0.08), 0 1px 3px rgba(120, 72, 40, 0.06);
@@ -81,6 +84,7 @@
 
     --brand: #ff7d63;
     --auth-panel: #8f2a1f;
+    --auth-panel-strong: #6b1d14;
     --brand-hover: #ff957f;
     --on-brand: #2b120c;
     --brand-text: #ff8f78;
@@ -174,131 +178,359 @@ pre {
   outline-offset: 2px;
 }
 
-/* Estructura */
-.container {
+/*
+ * Panel de control (pantallas con sesión y Diagnóstico): barra lateral coral fija
+ * a la izquierda y el contenido sobre el fondo crema. En el celular (< 768 px) la
+ * barra pasa a ser una barra de íconos fija abajo. El login y el registro no
+ * tienen barra (ver AppSidebar).
+ * Blanco sobre --auth-panel: 4,6:1 en claro y 8,3:1 en oscuro (WCAG AA).
+ */
+.app-main {
+  padding: 1rem 1rem 2.5rem;
+}
+
+.app-sidebar {
+  /* El foco blanco se ve sobre el coral (≥ 3:1). */
+  --focus: #ffffff;
+  position: fixed;
+  z-index: 800;
+  display: flex;
+  flex-direction: column;
+  background: var(--auth-panel);
+  color: #ffffff;
+  box-shadow: var(--shadow-lg);
+}
+
+.app-sidebar .brand-mark-pin {
+  fill: #ffffff;
+}
+
+.app-sidebar .brand-mark-paw {
+  fill: var(--auth-panel);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  border-radius: var(--radius-sm);
+  color: #ffffff;
+  font-family: var(--font-display-stack);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-decoration: none;
+}
+
+.sidebar-brand .brand-mark {
+  flex: none;
+}
+
+.sidebar-nav {
+  display: flex;
+}
+
+.sidebar-links {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
-  max-width: 960px;
+  min-height: 48px;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sidebar-link .icon {
+  flex: none;
+}
+
+/* Más oscuro (no más claro): así el texto blanco sigue por encima de 4,5:1. */
+.sidebar-link:hover {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+/* Sección actual: blanca, con el ícono en coral. */
+.sidebar-link[aria-current='page'],
+.sidebar-link[aria-current='page']:hover {
+  background: #ffffff;
+  color: #3b2a22;
+}
+
+.sidebar-link[aria-current='page'] .icon {
+  color: var(--auth-panel);
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.25rem 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-user .icon {
+  flex: none;
+}
+
+/* Celular: barra de íconos fija abajo (Mis mascotas, Mapa, Diagnóstico, Salir). */
+@media (max-width: 767px) {
+  :root {
+    --bottom-bar: 76px;
+  }
+
+  .app-sidebar {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.35rem;
+    border-radius: var(--radius);
+  }
+
+  .sidebar-brand,
+  .sidebar-user {
+    display: none;
+  }
+
+  .sidebar-nav {
+    gap: 0.25rem;
+    width: 100%;
+  }
+
+  .sidebar-links {
+    flex: 3 1 0;
+    gap: 0.25rem;
+  }
+
+  .sidebar-links li,
+  .sidebar-foot {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sidebar-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    min-height: 56px;
+    padding: 0.35rem 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  /* El contenido termina por encima de la barra. */
+  .app-sidebar ~ .app-main {
+    padding-bottom: calc(
+      var(--bottom-bar) + 1.5rem + env(safe-area-inset-bottom, 0px)
+    );
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --sidebar-w: 212px;
+  }
+
+  .app-sidebar {
+    top: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    width: var(--sidebar-w);
+    gap: 1.5rem;
+    padding: 1.25rem 0.85rem;
+    border-radius: var(--radius-xl);
+    overflow-y: auto;
+  }
+
+  .sidebar-brand {
+    padding: 0 0.35rem;
+  }
+
+  .sidebar-nav {
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .sidebar-links {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .sidebar-foot {
+    display: grid;
+    gap: 0.35rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.4);
+  }
+
+  .app-sidebar ~ .app-main {
+    margin-left: calc(var(--sidebar-w) + 1rem);
+    padding: 1rem 1.5rem 2.5rem;
+  }
+}
+
+/* Desde 1280 px la barra se ensancha (antes le deja lugar al mapa de 1024 px). */
+@media (min-width: 1280px) {
+  :root {
+    --sidebar-w: 248px;
+  }
+
+  .app-sidebar ~ .app-main {
+    padding: 1.5rem 2rem 3rem;
+  }
+}
+
+/* Cada pantalla: franja coral con el título y, debajo, tarjetas blancas. */
+.screen {
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 1rem;
 }
 
-.app-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow);
+.screen-narrow {
+  max-width: 640px;
 }
 
-.app-header-inner {
+.screen > :not(:first-child) {
+  margin-top: 1rem;
+}
+
+.screen .card {
+  border-radius: var(--radius-xl);
+}
+
+.screen .card > :first-child {
+  margin-top: 0;
+}
+
+.screen .card > :last-child {
+  margin-bottom: 0;
+}
+
+.page-band {
+  --focus: #ffffff;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 1rem;
-  min-height: 64px;
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-xl);
+  background: var(--auth-panel);
+  color: #ffffff;
+  box-shadow: var(--shadow);
 }
 
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 48px;
-  color: var(--brand-text);
-  font-family: var(--font-display-stack);
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1.1;
-  text-decoration: none;
-}
-
-.brand-mark {
-  flex: none;
-}
-
-/* Celulares muy angostos (320 px): el nombre entra en una línea. */
-@media (max-width: 359px) {
-  .brand {
-    font-size: 1.1rem;
-  }
-}
-
-.brand-mark-pin {
-  fill: var(--brand);
-}
-
-.brand-mark-paw {
-  fill: var(--surface);
-}
-
-.app-nav {
+.page-band-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem;
-  width: 100%;
-  padding-bottom: 0.25rem;
+  gap: 0.65rem;
+  min-width: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.6rem;
+  overflow-wrap: anywhere;
 }
 
-.app-nav a,
-.app-nav .link-button {
+.page-band-icon {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 0.85rem;
-  border-radius: 999px;
-  color: var(--text);
-  text-decoration: none;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--auth-panel);
 }
 
-.app-nav a:hover,
-.app-nav .link-button:hover {
-  background: var(--bg);
+/* Acción principal sobre la franja: blanca con texto coral (gana sobre .button). */
+.page-band .button-on-band,
+.page-band .button-on-band:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: var(--auth-panel);
 }
 
-.app-nav a[aria-current='page'] {
-  background: var(--pink);
-  color: var(--text);
+.page-band .button-on-band:hover:not(:disabled) {
+  color: var(--auth-panel-strong);
+  text-decoration: underline;
 }
 
-.app-user {
-  color: var(--muted);
-  max-width: 12rem;
-  padding: 0 0.5rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+@media (min-width: 640px) {
+  .page-band {
+    padding: 1.25rem 1.75rem;
+  }
 
-@media (min-width: 760px) {
-  .app-nav {
-    width: auto;
-    justify-content: flex-end;
-    padding-bottom: 0;
+  .page-band-title {
+    font-size: 1.9rem;
   }
 }
 
-/* Botón con aspecto de enlace (por ejemplo, "Salir"), con área táctil de 44 px. */
-.link-button {
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
+/* Mapa y Recorrido: una columna; desde 1024 px, el mapa a la izquierda. */
+.split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'side'
+    'main';
+  gap: 1rem;
 }
 
-.app-nav .link-button {
-  text-decoration: none;
-  border: 2px solid var(--border);
+.split-side {
+  grid-area: side;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
 }
 
-.app-main {
-  padding-top: 1rem;
-  padding-bottom: 2.5rem;
+.split-side > * {
+  min-width: 0;
+}
+
+/* En la columna angosta, las etiquetas del resumen pueden ocupar dos líneas. */
+.split-side .facts {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.split-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .split-layout {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-areas: 'main side';
+    align-items: start;
+  }
+}
+
+@media (min-width: 1280px) {
+  .split-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
 }
 
 .card {
@@ -310,22 +542,12 @@ pre {
 }
 
 @media (min-width: 640px) {
-  .app-main {
-    padding-top: 2rem;
-  }
-
   .card {
     padding: 1.75rem;
   }
 }
 
-/* Título con ícono en un círculo de color */
-.title-with-icon {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
+/* Ícono en un círculo de color (estados vacíos) */
 .icon-circle {
   display: inline-flex;
   align-items: center;
@@ -885,11 +1107,6 @@ pre {
   margin-top: 0.75rem;
 }
 
-.form-card {
-  max-width: 560px;
-  margin: 0 auto;
-}
-
 /* "Mis mascotas": tarjetas con la foto o la inicial en un círculo pastel */
 .pet-list {
   list-style: none;
@@ -1002,15 +1219,16 @@ pre {
   flex: 1 1 120px;
 }
 
-/* En pantallas anchas, "Mis mascotas" va en dos columnas. */
-@media (min-width: 720px) {
-  .pet-grid {
-    grid-template-columns: 1fr 1fr;
-  }
+/*
+ * "Mis mascotas": tantas columnas de al menos 300 px como entren en la tarjeta
+ * (depende del ancho que deja la barra lateral, no del de la pantalla).
+ */
+.pet-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
 
-  .pet-grid .pet-card {
-    align-content: start;
-  }
+.pet-grid .pet-card {
+  align-content: start;
 }
 
 .pager {
@@ -1151,11 +1369,6 @@ pre {
 }
 
 /* Mapa en vivo (F5) */
-.map-layout {
-  display: grid;
-  gap: 1rem;
-}
-
 .map-side .field-hint {
   margin: 0 0 0.5rem;
 }
@@ -1311,12 +1524,8 @@ pre {
   font-size: 0.9rem;
 }
 
-@media (min-width: 800px) {
-  .map-layout {
-    grid-template-columns: 210px 1fr;
-    align-items: start;
-  }
-
+/* En la columna derecha (desde 1024 px), la lista va de arriba abajo. */
+@media (min-width: 1024px) {
   .map-pets {
     flex-direction: column;
   }
@@ -1442,7 +1651,7 @@ pre {
 }
 
 .track-summary {
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
   padding: 0.85rem 1rem;
   border-radius: var(--radius-sm);
   background: var(--sky-soft);
@@ -1463,13 +1672,24 @@ pre {
   accent-color: var(--brand);
 }
 
-/* El mapa del recorrido se dibuja adentro (Leaflet): acá solo su marco. */
-.track-map {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
+/* El mapa del recorrido se dibuja adentro (Leaflet); el marco es .map-frame. */
+.track-frame {
   margin: 0.5rem 0;
+}
+
+.track-map {
   z-index: 0;
+}
+
+/* El rango elegido, resaltado en coral arriba del resumen. */
+.track-range {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--auth-panel);
+  color: #ffffff;
+  font-size: 1.1rem;
 }
 
 .track-legend {

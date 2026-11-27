@@ -17,8 +17,9 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
+import { MapFrame } from '@/components/MapFrame';
+import { PageBand } from '@/components/PageBand';
 import { SelectField } from '@/components/SelectField';
 import { useHasVariant } from '@/components/SessionProvider';
 import { TextField } from '@/components/TextField';
@@ -81,13 +82,15 @@ export function TrackScreen({ petId }: { petId: string }) {
   const gps = useHasVariant(GPS_VARIANT);
   if (!gps) {
     return (
-      <section className="card">
+      <section className="screen">
         <BackLink />
-        <h1>Recorrido</h1>
-        <p className="empty">
-          El backend al que está conectada la app no ofrece la calidad de GPS,
-          así que no hay recorrido para mostrar.
-        </p>
+        <PageBand title="Recorrido" icon="route" />
+        <div className="card">
+          <p className="empty">
+            El backend al que está conectada la app no ofrece la calidad de GPS,
+            así que no hay recorrido para mostrar.
+          </p>
+        </div>
       </section>
     );
   }
@@ -213,22 +216,27 @@ function TrackContent({ petId }: { petId: string }) {
 
   if (petState.kind === 'loading') {
     return (
-      <section className="card">
+      <section className="screen">
         <BackLink />
-        <Loading label="Cargando la mascota…" />
+        <PageBand title="Recorrido" icon="route" />
+        <div className="card">
+          <Loading label="Cargando la mascota…" />
+        </div>
       </section>
     );
   }
   if (petState.kind === 'error') {
     const notFound = toApiError(petState.error).status === 404;
     return (
-      <section className="card">
+      <section className="screen">
         <BackLink />
-        <h1>Recorrido</h1>
-        <ErrorMessage
-          error={petState.error}
-          onRetry={notFound ? undefined : () => setPetAttempt((n) => n + 1)}
-        />
+        <PageBand title="Recorrido" icon="route" />
+        <div className="card">
+          <ErrorMessage
+            error={petState.error}
+            onRetry={notFound ? undefined : () => setPetAttempt((n) => n + 1)}
+          />
+        </div>
       </section>
     );
   }
@@ -236,18 +244,20 @@ function TrackContent({ petId }: { petId: string }) {
   const { pet } = petState;
   if (!pet.deviceId) {
     return (
-      <section className="card">
+      <section className="screen">
         <BackLink />
-        <h1>Recorrido de {pet.name}</h1>
-        <p className="empty">
-          {pet.name} no tiene collar, así que no hay recorrido para mostrar.
-        </p>
-        <Link
-          href={`/mascotas/${encodeURIComponent(pet.id)}/collar`}
-          className="button"
-        >
-          Vincular un collar
-        </Link>
+        <PageBand title={`Recorrido de ${pet.name}`} icon="route" />
+        <div className="card">
+          <p className="empty">
+            {pet.name} no tiene collar, así que no hay recorrido para mostrar.
+          </p>
+          <Link
+            href={`/mascotas/${encodeURIComponent(pet.id)}/collar`}
+            className="button"
+          >
+            Vincular un collar
+          </Link>
+        </div>
       </section>
     );
   }
@@ -255,113 +265,122 @@ function TrackContent({ petId }: { petId: string }) {
   const loading = track.kind === 'loading';
 
   return (
-    <section className="card">
+    <section className="screen">
       <BackLink />
-      <h1 className="title-with-icon">
-        <IconCircle icon="route" tone="butter" />
-        Recorrido de {pet.name}
-      </h1>
-      <p className="pet-meta">
-        La línea une las posiciones que pasaron el filtro de calidad. Las
-        descartadas (saltos imposibles o lecturas de baja calidad) se pueden ver
-        en gris.
-      </p>
+      <PageBand title={`Recorrido de ${pet.name}`} icon="route" />
+      <div className="card">
+        <p className="pet-meta">
+          La línea une las posiciones que pasaron el filtro de calidad. Las
+          descartadas (saltos imposibles o lecturas de baja calidad) se pueden
+          ver en gris.
+        </p>
 
-      <form className="track-form" onSubmit={submit} noValidate>
-        <SelectField
-          label="Rango"
-          value={preset}
-          options={RANGE_OPTIONS}
-          onChange={changePreset}
-          disabled={loading}
-        />
-        {preset === 'custom' && (
-          <div className="track-custom">
-            <TextField
-              label="Desde"
-              type="datetime-local"
-              value={customFrom}
-              onChange={setCustomFrom}
-              error={rangeErrors.from}
-              disabled={loading}
-            />
-            <TextField
-              label="Hasta"
-              type="datetime-local"
-              value={customTo}
-              onChange={setCustomTo}
-              error={rangeErrors.to}
-              hint="Hasta 7 días entre una fecha y la otra."
-              disabled={loading}
-            />
-          </div>
-        )}
-        {selectedHint && (
-          <p className="track-wait">
-            <span aria-hidden="true">⏱ </span>
-            {selectedHint}
-          </p>
-        )}
-        <div className="actions">
-          <button type="submit" className="button" disabled={loading}>
-            Ver recorrido
-          </button>
-        </div>
-      </form>
-
-      <GpsSettingsPanel petId={pet.id} onSaved={settingsSaved} />
-
-      {track.kind === 'loading' && (
-        <div className="track-loading">
-          <Loading label="Buscando el recorrido…" />
-          <p className="field-hint">
-            Del {formatDateTime(track.range.from.toISOString())} al{' '}
-            {formatDateTime(track.range.to.toISOString())}.
-          </p>
-          <Elapsed startedAt={track.startedAt} />
-          {trackWaitHint(
-            track.range.to.getTime() - track.range.from.getTime(),
-          ) && (
-            <p className="field-hint">
-              {trackWaitHint(
-                track.range.to.getTime() - track.range.from.getTime(),
-              )}
+        <form className="track-form" onSubmit={submit} noValidate>
+          <SelectField
+            label="Rango"
+            value={preset}
+            options={RANGE_OPTIONS}
+            onChange={changePreset}
+            disabled={loading}
+          />
+          {preset === 'custom' && (
+            <div className="track-custom">
+              <TextField
+                label="Desde"
+                type="datetime-local"
+                value={customFrom}
+                onChange={setCustomFrom}
+                error={rangeErrors.from}
+                disabled={loading}
+              />
+              <TextField
+                label="Hasta"
+                type="datetime-local"
+                value={customTo}
+                onChange={setCustomTo}
+                error={rangeErrors.to}
+                hint="Hasta 7 días entre una fecha y la otra."
+                disabled={loading}
+              />
+            </div>
+          )}
+          {selectedHint && (
+            <p className="track-wait">
+              <span aria-hidden="true">⏱ </span>
+              {selectedHint}
             </p>
           )}
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={cancel}
-          >
-            Cancelar
-          </button>
+          <div className="actions">
+            <button type="submit" className="button" disabled={loading}>
+              Ver recorrido
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Desde 1024 px: el mapa a la izquierda; el resumen y los umbrales, a la derecha. */}
+      <div className="split-layout">
+        <div className="split-side">
+          {track.kind === 'ok' && (
+            <TrackSummary track={track.track} range={track.range} />
+          )}
+          <div className="card">
+            <GpsSettingsPanel petId={pet.id} onSaved={settingsSaved} />
+          </div>
         </div>
-      )}
+        <div className="split-main card">
+          {track.kind === 'loading' && (
+            <div className="track-loading">
+              <Loading label="Buscando el recorrido…" />
+              <p className="field-hint">
+                Del {formatDateTime(track.range.from.toISOString())} al{' '}
+                {formatDateTime(track.range.to.toISOString())}.
+              </p>
+              <Elapsed startedAt={track.startedAt} />
+              {trackWaitHint(
+                track.range.to.getTime() - track.range.from.getTime(),
+              ) && (
+                <p className="field-hint">
+                  {trackWaitHint(
+                    track.range.to.getTime() - track.range.from.getTime(),
+                  )}
+                </p>
+              )}
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={cancel}
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
 
-      {track.kind === 'idle' && track.cancelled && (
-        <p className="empty">
-          Se canceló la búsqueda. Elegí un rango y tocá &quot;Ver
-          recorrido&quot;.
-        </p>
-      )}
+          {track.kind === 'idle' && track.cancelled && (
+            <p className="empty">
+              Se canceló la búsqueda. Elegí un rango y tocá &quot;Ver
+              recorrido&quot;.
+            </p>
+          )}
 
-      {track.kind === 'error' && (
-        <TrackError
-          error={track.error}
-          petName={pet.name}
-          onRetry={() => load(track.range)}
-        />
-      )}
+          {track.kind === 'error' && (
+            <TrackError
+              error={track.error}
+              petName={pet.name}
+              onRetry={() => load(track.range)}
+            />
+          )}
 
-      {track.kind === 'ok' && parts && (
-        <TrackResult
-          track={track.track}
-          range={track.range}
-          parts={parts}
-          showDiscarded={showDiscarded}
-          onToggle={setShowDiscarded}
-        />
-      )}
+          {track.kind === 'ok' && parts && (
+            <TrackResult
+              track={track.track}
+              parts={parts}
+              showDiscarded={showDiscarded}
+              onToggle={setShowDiscarded}
+            />
+          )}
+        </div>
+      </div>
     </section>
   );
 }
@@ -392,18 +411,13 @@ function TrackError({
   );
 }
 
-function TrackResult({
+/** Resumen del rango (columna derecha): el rango elegido, en coral, y los conteos. */
+function TrackSummary({
   track,
   range,
-  parts,
-  showDiscarded,
-  onToggle,
 }: {
   track: GpsTrack;
   range: TrackRange;
-  parts: ReturnType<typeof splitTrack>;
-  showDiscarded: boolean;
-  onToggle: (value: boolean) => void;
 }) {
   const from =
     formatDateTime(track.from) || formatDateTime(range.from.toISOString());
@@ -415,8 +429,8 @@ function TrackResult({
   );
 
   return (
-    <section className="screen-section" aria-labelledby="track-result-title">
-      <h2 id="track-result-title">
+    <section className="card" aria-labelledby="track-result-title">
+      <h2 id="track-result-title" className="track-range">
         Del {from} al {to}
       </h2>
       <dl className="facts track-summary">
@@ -432,7 +446,36 @@ function TrackResult({
           />
         ))}
       </dl>
+      {summary.totalPoints > 0 && summary.filteredByReason.NO_FIX > 0 && (
+        <p className="field-hint">
+          Las lecturas sin fix no tienen posición, así que no se pueden dibujar.
+        </p>
+      )}
+      {summary.totalPoints > 0 && filteredTotal === 0 && (
+        <p className="field-hint">
+          No se descartó ninguna lectura en este rango.
+        </p>
+      )}
+    </section>
+  );
+}
 
+/** Mapa del recorrido (columna izquierda), con el interruptor y los descartados. */
+function TrackResult({
+  track,
+  parts,
+  showDiscarded,
+  onToggle,
+}: {
+  track: GpsTrack;
+  parts: ReturnType<typeof splitTrack>;
+  showDiscarded: boolean;
+  onToggle: (value: boolean) => void;
+}) {
+  const { summary } = track;
+
+  return (
+    <>
       {summary.totalPoints === 0 ? (
         <p className="empty">
           No hay posiciones en este rango. Probá con un rango más largo.
@@ -453,17 +496,13 @@ function TrackResult({
             />
             Mostrar descartados ({parts.discarded.length} en el mapa)
           </label>
-          {summary.filteredByReason.NO_FIX > 0 && (
-            <p className="field-hint">
-              Las lecturas sin fix no tienen posición, así que no se pueden
-              dibujar.
-            </p>
-          )}
-          <TrackMap
-            valid={parts.valid}
-            discarded={parts.discarded}
-            showDiscarded={showDiscarded}
-          />
+          <MapFrame className="track-frame">
+            <TrackMap
+              valid={parts.valid}
+              discarded={parts.discarded}
+              showDiscarded={showDiscarded}
+            />
+          </MapFrame>
           <p className="track-legend">
             <span className="track-key track-key-line" aria-hidden="true" />{' '}
             Recorrido válido
@@ -496,14 +535,9 @@ function TrackResult({
               )}
             </section>
           )}
-          {filteredTotal === 0 && (
-            <p className="field-hint">
-              No se descartó ninguna lectura en este rango.
-            </p>
-          )}
         </>
       )}
-    </section>
+    </>
   );
 }
 

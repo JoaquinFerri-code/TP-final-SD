@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { IconCircle } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
+import { PageBand } from '@/components/PageBand';
 import { RequireAuth } from '@/components/RequireAuth';
 import { useHasVariant } from '@/components/SessionProvider';
 import type { Page } from '@/lib/api';
@@ -191,66 +192,73 @@ function PetsContent() {
       : 0;
 
   return (
-    <section className="card">
-      <div className="page-head">
-        <h1 className="title-with-icon">
-          <IconCircle icon="paw" tone="sky" />
-          Mis mascotas
-        </h1>
-        <Link href="/mascotas/nueva" className="button">
-          Agregar mascota
-        </Link>
+    <section className="screen">
+      <PageBand
+        title="Mis mascotas"
+        icon="paw"
+        action={
+          <Link href="/mascotas/nueva" className="button button-on-band">
+            Agregar mascota
+          </Link>
+        }
+      />
+
+      <div className="card">
+        <p className="notice" role="status" aria-live="polite">
+          {notice}
+        </p>
+
+        {state.kind === 'loading' && <Loading label="Cargando mascotas…" />}
+        {state.kind === 'error' && (
+          <ErrorMessage error={state.error} onRetry={reload} />
+        )}
+        {state.kind === 'ok' && state.result.data.length === 0 && (
+          <div className="empty-state">
+            <IconCircle icon="paw" tone="butter" size={64} />
+            <p className="empty">Todavía no cargaste ninguna mascota.</p>
+            <p className="empty">
+              Agregá la primera para después vincularle un collar.
+            </p>
+          </div>
+        )}
+        {state.kind === 'ok' && state.result.data.length > 0 && (
+          <>
+            <ul className="pet-list pet-grid">
+              {state.result.data.map((pet) => (
+                <PetItem
+                  key={pet.id}
+                  pet={pet}
+                  gps={gps}
+                  onDelete={askDelete}
+                />
+              ))}
+            </ul>
+            {pages > 1 && (
+              <nav className="pager" aria-label="Páginas">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setPage((p) => p - 1)}
+                  disabled={page <= 1}
+                >
+                  Anterior
+                </button>
+                <span className="pager-info">
+                  Página {page} de {pages} · {total} mascotas
+                </span>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={page >= pages}
+                >
+                  Siguiente
+                </button>
+              </nav>
+            )}
+          </>
+        )}
       </div>
-
-      <p className="notice" role="status" aria-live="polite">
-        {notice}
-      </p>
-
-      {state.kind === 'loading' && <Loading label="Cargando mascotas…" />}
-      {state.kind === 'error' && (
-        <ErrorMessage error={state.error} onRetry={reload} />
-      )}
-      {state.kind === 'ok' && state.result.data.length === 0 && (
-        <div className="empty-state">
-          <IconCircle icon="paw" tone="butter" size={64} />
-          <p className="empty">Todavía no cargaste ninguna mascota.</p>
-          <p className="empty">
-            Agregá la primera para después vincularle un collar.
-          </p>
-        </div>
-      )}
-      {state.kind === 'ok' && state.result.data.length > 0 && (
-        <>
-          <ul className="pet-list pet-grid">
-            {state.result.data.map((pet) => (
-              <PetItem key={pet.id} pet={pet} gps={gps} onDelete={askDelete} />
-            ))}
-          </ul>
-          {pages > 1 && (
-            <nav className="pager" aria-label="Páginas">
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setPage((p) => p - 1)}
-                disabled={page <= 1}
-              >
-                Anterior
-              </button>
-              <span className="pager-info">
-                Página {page} de {pages} · {total} mascotas
-              </span>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={page >= pages}
-              >
-                Siguiente
-              </button>
-            </nav>
-          )}
-        </>
-      )}
 
       <ConfirmDialog
         open={toDelete !== null}

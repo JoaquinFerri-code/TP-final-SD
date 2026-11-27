@@ -2,8 +2,14 @@
 
 /** Alta de mascota (`POST /pets`). Al guardar vuelve a "Mis mascotas". */
 import { useRouter } from 'next/navigation';
+import { PageBand } from '@/components/PageBand';
 import { RequireAuth } from '@/components/RequireAuth';
-import { createPet, createPetBody, EMPTY_PET_FORM, type PetFormValues } from '@/lib/pets';
+import {
+  createPet,
+  createPetBody,
+  EMPTY_PET_FORM,
+  type PetFormValues,
+} from '@/lib/pets';
 import { PetForm } from '../PetForm';
 
 function NewPetContent() {
@@ -15,9 +21,16 @@ function NewPetContent() {
   }
 
   return (
-    <section className="card form-card">
-      <h1>Agregar mascota</h1>
-      <PetForm initial={EMPTY_PET_FORM} submitLabel="Guardar" busyLabel="Guardando…" onSubmit={save} />
+    <section className="screen screen-narrow">
+      <PageBand title="Agregar mascota" icon="paw" />
+      <div className="card">
+        <PetForm
+          initial={EMPTY_PET_FORM}
+          submitLabel="Guardar"
+          busyLabel="Guardando…"
+          onSubmit={save}
+        />
+      </div>
     </section>
   );
 }

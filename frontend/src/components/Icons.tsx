@@ -60,9 +60,66 @@ const PATHS = {
       <circle cx="12" cy="18.2" r="2.4" />
     </>
   ),
+  /** Mapa plegado (barra lateral: "Mapa"). */
+  map: (
+    <>
+      <path d="M9 4 3.5 6.2v13.6L9 17.6l6 2.4 5.5-2.2V4.2L15 6.4z" />
+      <path d="M9 4v13.6M15 6.4V20" />
+    </>
+  ),
+  /** Pulso (barra lateral: "Diagnóstico"). */
+  pulse: <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />,
+  logout: (
+    <>
+      <path d="M9.5 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3.5" />
+      <path d="M15 8l4 4-4 4" />
+      <path d="M19 12H9.5" />
+    </>
+  ),
+  login: (
+    <>
+      <path d="M14.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3.5" />
+      <path d="M10 8l4 4-4 4" />
+      <path d="M14 12H4" />
+    </>
+  ),
+  userPlus: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20a6 6 0 0 1 12 0" />
+      <path d="M19 8v6M16 11h6" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;
+
+/** Ícono suelto, del color del texto (`currentColor`). */
+export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
 
 /** Ícono dentro de un círculo pastel. */
 export function IconCircle({
@@ -74,26 +131,13 @@ export function IconCircle({
   tone: Tone;
   size?: number;
 }) {
-  const inner = Math.round(size * 0.6);
   return (
     <span
       className={`icon-circle tone-${tone}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <svg
-        width={inner}
-        height={inner}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        focusable="false"
-      >
-        {PATHS[icon]}
-      </svg>
+      <Icon name={icon} size={Math.round(size * 0.6)} />
     </span>
   );
 }

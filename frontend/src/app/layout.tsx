@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Fredoka, Nunito } from 'next/font/google';
-import { AppHeader } from '@/components/AppHeader';
+import { AppSidebar } from '@/components/AppSidebar';
 import { SessionProvider } from '@/components/SessionProvider';
 import { APP_NAME } from '@/lib/brand';
 import './globals.css';
@@ -38,8 +38,8 @@ export default function RootLayout({
     <html lang="es" className={`${display.variable} ${body.variable}`}>
       <body>
         <SessionProvider>
-          <AppHeader />
-          <main className="container app-main">{children}</main>
+          <AppSidebar />
+          <main className="app-main">{children}</main>
         </SessionProvider>
       </body>
     </html>
