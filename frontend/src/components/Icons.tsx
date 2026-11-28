@@ -118,8 +118,6 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
 
 /** Marrón del texto (claro), fijo: el avatar va sobre un círculo claro. */
 const INK = '#3b2a22';
-/** Coral claro del corazón de las mascotas (más suave que el coral de la marca). */
-const HEART_COLOR = '#ffa0ae';
 
 /**
  * Avatar del saludo de la barra lateral: busto de una persona, plano, el mismo
@@ -220,25 +218,6 @@ export function PetDrawing({
       focusable="false"
     >
       <g fill="#ffffff">{SILHOUETTE[petKind(species)]}</g>
-    </svg>
-  );
-}
-
-/** Corazón chiquito en coral claro, para una esquina del cuadrado de la mascota. */
-export function PetHeart({ size = 18 }: { size?: number }) {
-  return (
-    <svg
-      className="pet-heart"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M12 21c-7.6-5.3-9.6-10.2-7.4-13.3 1.9-2.6 5.6-2.4 7.4.6 1.8-3 5.5-3.2 7.4-.6C21.6 10.8 19.6 15.7 12 21z"
-        fill={HEART_COLOR}
-      />
     </svg>
   );
 }

@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { IconCircle, PetDrawing, PetHeart, petKind } from '@/components/Icons';
+import { IconCircle, PetDrawing, petKind } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import { PageBand } from '@/components/PageBand';
 import { RequireAuth } from '@/components/RequireAuth';
@@ -57,7 +57,6 @@ function PetAvatar({ pet }: { pet: Pet }) {
   return (
     <span className="pet-avatar pet-avatar-drawing" aria-hidden="true">
       <PetDrawing species={pet.species} size={72} />
-      <PetHeart size={16} />
     </span>
   );
 }

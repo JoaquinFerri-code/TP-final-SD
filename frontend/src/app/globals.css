@@ -1304,7 +1304,6 @@ pre {
 }
 
 .pet-figure {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1331,17 +1330,9 @@ pre {
 }
 
 /* Silueta blanca con una sombra suave y oscura, así se despega del oliva y el naranja. */
-.pet-drawing,
-.pet-heart {
+.pet-drawing {
   display: block;
   filter: drop-shadow(0 1.5px 1.5px rgba(59, 42, 34, 0.35));
-}
-
-/* Corazón en la esquina de abajo a la derecha, la que dejan libre las tres siluetas. */
-.pet-heart {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
 }
 
 .pet-grid .pet-info {
