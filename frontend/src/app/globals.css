@@ -968,10 +968,68 @@ pre {
   fill: #ffd36b;
 }
 
+.art-collar-band {
+  stroke: #ffd36b;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+/* La cola menea desde la base (donde se une al cuerpo): 3 veces y descansa. */
 .art-tail {
   stroke: #ffffff;
   stroke-width: 12;
   stroke-linecap: round;
+  transform-box: view-box;
+  transform-origin: 80px 184px;
+  animation: art-tail-wag 4.5s ease-in-out infinite;
+}
+
+@keyframes art-tail-wag {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0deg);
+  }
+  6% {
+    transform: rotate(-9deg);
+  }
+  13% {
+    transform: rotate(8deg);
+  }
+  20% {
+    transform: rotate(-9deg);
+  }
+  27% {
+    transform: rotate(8deg);
+  }
+  34% {
+    transform: rotate(-4deg);
+  }
+}
+
+/* El pin flota 5 unidades arriba y abajo; el anillo del piso se achica al subir. */
+.art-pin {
+  animation: art-pin-float 2.8s ease-in-out infinite;
+}
+
+@keyframes art-pin-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes art-ring-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.86);
+  }
 }
 
 .art-soft {
@@ -985,6 +1043,18 @@ pre {
 .art-ring {
   stroke: rgba(255, 255, 255, 0.5);
   stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: art-ring-breathe 2.8s ease-in-out infinite;
+}
+
+/* Con "reducir movimiento", el dibujo queda quieto en su posición normal. */
+@media (prefers-reduced-motion: reduce) {
+  .art-tail,
+  .art-pin,
+  .art-ring {
+    animation: none;
+  }
 }
 
 .auth-content {
@@ -1385,7 +1455,8 @@ pre {
 
 /*
  * Con mouse: la tarjeta se eleva 4 px con más sombra (también con el foco del
- * teclado adentro). `transform` no mueve a las vecinas.
+ * teclado adentro) y la silueta ladea la cabeza 7°. `transform` no mueve a las
+ * vecinas, y la silueta girada sigue dentro de su cuadrado. La foto no gira.
  */
 @media (hover: hover) {
   .pet-grid .pet-card {
@@ -1394,10 +1465,19 @@ pre {
       box-shadow 0.18s ease;
   }
 
+  .pet-grid .pet-drawing {
+    transition: transform 0.18s ease;
+  }
+
   .pet-grid .pet-card:hover,
   .pet-grid .pet-card:focus-within {
     transform: translateY(-4px);
     box-shadow: 0 10px 22px rgba(80, 40, 20, 0.16);
+  }
+
+  .pet-grid .pet-card:hover .pet-drawing,
+  .pet-grid .pet-card:focus-within .pet-drawing {
+    transform: rotate(-7deg);
   }
 }
 
@@ -1409,12 +1489,15 @@ pre {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: reduce) {
-  .pet-grid .pet-card {
+  .pet-grid .pet-card,
+  .pet-grid .pet-drawing {
     transition: none;
   }
 
   .pet-grid .pet-card:hover,
-  .pet-grid .pet-card:focus-within {
+  .pet-grid .pet-card:focus-within,
+  .pet-grid .pet-card:hover .pet-drawing,
+  .pet-grid .pet-card:focus-within .pet-drawing {
     transform: none;
   }
 }

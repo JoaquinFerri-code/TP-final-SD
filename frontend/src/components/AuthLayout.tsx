@@ -72,17 +72,20 @@ function DogWithPin() {
         className="art-ring"
         fill="none"
       />
-      <g transform="translate(259 118) scale(1.7)">
-        <path
-          className="art-white"
-          d="M24 3C14.6 3 7 10.4 7 19.6c0 11.8 14.4 24 16 25.3a1.6 1.6 0 0 0 2 0C26.6 43.6 41 31.4 41 19.6 41 10.4 33.4 3 24 3z"
-        />
-        <g className="art-panel">
-          <ellipse cx="24" cy="24.5" rx="6" ry="4.8" />
-          <circle cx="16.8" cy="18" r="2.6" />
-          <circle cx="21.2" cy="13.4" r="2.6" />
-          <circle cx="26.8" cy="13.4" r="2.6" />
-          <circle cx="31.2" cy="18" r="2.6" />
+      {/* El grupo de afuera flota (CSS); el de adentro ubica y escala el pin. */}
+      <g className="art-pin">
+        <g transform="translate(259 118) scale(1.7)">
+          <path
+            className="art-white"
+            d="M24 3C14.6 3 7 10.4 7 19.6c0 11.8 14.4 24 16 25.3a1.6 1.6 0 0 0 2 0C26.6 43.6 41 31.4 41 19.6 41 10.4 33.4 3 24 3z"
+          />
+          <g className="art-panel">
+            <ellipse cx="24" cy="24.5" rx="6" ry="4.8" />
+            <circle cx="16.8" cy="18" r="2.6" />
+            <circle cx="21.2" cy="13.4" r="2.6" />
+            <circle cx="26.8" cy="13.4" r="2.6" />
+            <circle cx="31.2" cy="18" r="2.6" />
+          </g>
         </g>
       </g>
 
@@ -130,17 +133,25 @@ function DogWithPin() {
       <ellipse cx="201" cy="101" rx="5" ry="4" className="art-dark" />
       <path d="M189 114 q6 4 11 -1" className="art-mouth" fill="none" />
       <circle cx="171" cy="90" r="3.4" className="art-dark" />
+      {/*
+       * Collar: banda curva que rodea el cuello, de la nuca (bajo la oreja) a la
+       * garganta, y la medalla colgando del centro de su borde de abajo.
+       */}
+      <path
+        d="M138 108 Q 144 124 153 122.5"
+        className="art-collar-band"
+        fill="none"
+      />
       <rect
-        x="136"
-        y="113"
-        width="32"
-        height="9"
-        rx="4.5"
-        transform="rotate(-25 152 117)"
+        x="140.9"
+        y="122"
+        width="2.2"
+        height="4"
+        rx="1"
         className="art-collar"
       />
-      <circle cx="158" cy="127" r="5.5" className="art-collar" />
-      <circle cx="158" cy="127" r="2" className="art-panel" />
+      <circle cx="142" cy="130.5" r="5.5" className="art-collar" />
+      <circle cx="142" cy="130.5" r="2" className="art-panel" />
     </svg>
   );
 }
