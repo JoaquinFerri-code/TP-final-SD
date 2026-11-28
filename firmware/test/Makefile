@@ -1,6 +1,7 @@
 # Pruebas en PC (sin hardware ni Wokwi). Requiere g++ y git.
 #   make           -> compila y corre las verificaciones del collar
-#   make test-unit -> verificaciones BLE de la unidad (vectores del perfil Ovenbird v1)
+#   make test-unit -> verificaciones de la unidad: BLE (vectores del perfil Ovenbird v1)
+#                     y LoRa (vectores de la trama, dedupe, collar_online, cola de comandos)
 # Se fija TinyGPSPlus v1.0.3: es la version que trae Wokwi (no tiene FixQuality()).
 COMMON = ../common
 COLLAR = ../collar
@@ -19,9 +20,11 @@ test: test_pc.cpp $(TGP)/TinyGPS++.cpp
 	    test_pc.cpp stubs/millis_stub.cpp $(TGP)/TinyGPS++.cpp -o test_pc
 	./test_pc
 
-test-unit: test_unit_ble.cpp $(UNIT)/BleCodec.h $(UNIT)/CommandTracker.h $(UNIT)/Config.h
+test-unit: test_unit_ble.cpp test_unit_radio.cpp $(UNIT)/*.h $(COMMON)/Protocol.h
 	g++ -std=c++11 -Wall -Wextra -I$(UNIT) -I$(COMMON) test_unit_ble.cpp -o test_unit_ble
 	./test_unit_ble
+	g++ -std=c++11 -Wall -Wextra -I$(UNIT) -I$(COMMON) test_unit_radio.cpp -o test_unit_radio
+	./test_unit_radio
 
 clean:
-	rm -rf test_pc test_unit_ble .deps
+	rm -rf test_pc test_unit_ble test_unit_radio .deps

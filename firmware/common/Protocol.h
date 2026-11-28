@@ -117,21 +117,111 @@ inline size_t buildCommand(uint8_t* out, uint16_t devId, uint8_t cmdId, uint8_t 
 // ---------- Validacion de una trama recibida (orden estricto del acuerdo) ----------
 enum RxStatus : uint8_t {
   RX_OK = 0, RX_BAD_SYNC, RX_BAD_VER, RX_BAD_LEN, RX_BAD_CRC,
-  RX_UNKNOWN_TYPE, RX_WRONG_DEV, RX_NOT_COMMAND, RX_MALFORMED
+  RX_UNKNOWN_TYPE, RX_WRONG_DEV, RX_NOT_COMMAND, RX_MALFORMED,
+  RX_WRONG_TYPE     // trama valida pero de otro TYPE que el que se pidio (la usa la Unidad)
 };
+
+// Pasos 1 a 6 del acuerdo, comunes a todos los TYPE. El paso 7 (largos del cuerpo)
+// depende del TYPE y lo hace cada parser. devId: el propio (Collar) o el vinculado (Unidad).
+inline RxStatus checkFrame(const uint8_t* b, size_t n, uint16_t devId) {
+  if (b == nullptr || n < 2 || b[0] != SYNC0 || b[1] != SYNC1) return RX_BAD_SYNC;  // 1
+  if (n < 3 || b[2] != VER) return RX_BAD_VER;                                       // 2
+  if (n < 5 || b[4] != n || n < MIN_LEN || n > MAX_LEN) return RX_BAD_LEN;           // 3
+  if (frameCrc(b, n) != getU16(&b[n - 2])) return RX_BAD_CRC;                        // 4
+  if (b[3] < TYPE_TELEMETRY || b[3] > TYPE_ACK) return RX_UNKNOWN_TYPE;              // 5
+  if (getU16(&b[5]) != devId) return RX_WRONG_DEV;                                   // 6
+  return RX_OK;
+}
+
+// ---------- Comando: lo valida el Collar ----------
 struct Command { uint8_t id; uint8_t code; uint8_t plen; const uint8_t* params; };
 
 inline RxStatus parseCommand(const uint8_t* b, size_t n, uint16_t myDevId, Command& c) {
-  if (n < 2 || b[0] != SYNC0 || b[1] != SYNC1) return RX_BAD_SYNC;         // 1
-  if (n < 3 || b[2] != VER) return RX_BAD_VER;                              // 2
-  if (n < 5 || b[4] != n || n < MIN_LEN || n > MAX_LEN) return RX_BAD_LEN;  // 3
-  if (frameCrc(b, n) != getU16(&b[n - 2])) return RX_BAD_CRC;               // 4
-  if (b[3] < TYPE_TELEMETRY || b[3] > TYPE_ACK) return RX_UNKNOWN_TYPE;     // 5
-  if (getU16(&b[5]) != myDevId) return RX_WRONG_DEV;                        // 6
+  RxStatus s = checkFrame(b, n, myDevId);                                   // 1-6
+  if (s != RX_OK) return s;
   if (b[3] != TYPE_COMMAND) return RX_NOT_COMMAND;                          // (el collar solo atiende comandos)
   uint8_t plen = b[9];                                                      // 7
   if (12 + (size_t)plen != n) return RX_MALFORMED;
   c.id = b[7]; c.code = b[8]; c.plen = plen; c.params = &b[10];
+  return RX_OK;
+}
+
+// ---------- Telemetria: la valida la Unidad ----------
+// Lo que se pudo leer de una telemetria. Los TLV que no llegaron quedan con has* = false:
+// un collar de otro grupo puede no mandarlos y eso NO es un error.
+struct TelemetryInfo {
+  uint16_t seq = 0;
+  uint8_t  fixType = 0;              // FLAGS bits 0-1 (0 none, 1 2D, 2 3D; 3 reservado)
+  bool     continuousListen = false; // bit 2
+  bool     powerSave = false;        // bit 3
+  bool     reboot = false;           // bit 4
+  int32_t  latE6 = 0, lonE6 = 0;
+  uint8_t  batPct = 0xFF;
+  uint16_t fixAgeS = 0xFFFF;
+  bool     hasFw = false;            // TLV 0x01
+  uint8_t  fwMajor = 0, fwMinor = 0, fwPatch = 0;
+  bool     hasGpsQuality = false;    // TLV 0x20
+  uint8_t  sats = 0;
+  uint16_t hdopX100 = 0xFFFF;
+  bool     hasGpsExt = false;        // TLV 0x21 (grupo 2)
+  uint8_t  fixQuality = 0xFF;
+  int32_t  altCm = 0x7FFFFFFFL;
+  uint8_t  qflags = 0;
+};
+
+constexpr size_t TELEMETRY_BASE_LEN = 23;
+
+inline RxStatus parseTelemetry(const uint8_t* b, size_t n, uint16_t linkedDevId, TelemetryInfo& t) {
+  RxStatus s = checkFrame(b, n, linkedDevId);                               // 1-6
+  if (s != RX_OK) return s;
+  if (b[3] != TYPE_TELEMETRY) return RX_WRONG_TYPE;
+  if (n < TELEMETRY_BASE_LEN) return RX_MALFORMED;                          // 7: base completa
+  // Paso 7: cada TLV (cabecera y valor) tiene que entrar ANTES del CRC. Se recorre
+  // primero sin tocar t, asi una trama malformada no deja datos a medias.
+  const size_t end = n - 2;
+  for (size_t i = 21; i < end; ) {
+    if (i + 2 > end) return RX_MALFORMED;
+    size_t l = b[i + 1];
+    if (i + 2 + l > end) return RX_MALFORMED;
+    i += 2 + l;
+  }
+  t = TelemetryInfo();
+  t.seq = getU16(&b[7]);
+  uint8_t flags = b[9];
+  t.fixType = flags & 0x03;
+  t.continuousListen = (flags & 0x04) != 0;
+  t.powerSave = (flags & 0x08) != 0;
+  t.reboot = (flags & 0x10) != 0;                                           // bits 5-7 reservados: se ignoran
+  t.latE6 = getI32(&b[10]);
+  t.lonE6 = getI32(&b[14]);
+  t.batPct = b[18];
+  t.fixAgeS = getU16(&b[19]);
+  for (size_t i = 21; i < end; ) {
+    uint8_t type = b[i];
+    uint8_t l = b[i + 1];
+    const uint8_t* v = &b[i + 2];
+    // Un TLV conocido con otro largo se ignora como si fuera desconocido (se salta L bytes).
+    if (type == TLV_FW_VERSION && l == 3) {
+      t.hasFw = true; t.fwMajor = v[0]; t.fwMinor = v[1]; t.fwPatch = v[2];
+    } else if (type == TLV_GPS_QUALITY && l == 3) {
+      t.hasGpsQuality = true; t.sats = v[0]; t.hdopX100 = getU16(&v[1]);
+    } else if (type == TLV_GPS_EXT && l == 6) {
+      t.hasGpsExt = true; t.fixQuality = v[0]; t.altCm = getI32(&v[1]); t.qflags = v[5];
+    }
+    i += 2 + (size_t)l;
+  }
+  return RX_OK;
+}
+
+// ---------- ACK: lo valida la Unidad (largo fijo 12) ----------
+struct AckInfo { uint8_t cmdId = 0; uint8_t cmdCode = 0; uint8_t result = 0; };
+
+inline RxStatus parseAck(const uint8_t* b, size_t n, uint16_t linkedDevId, AckInfo& a) {
+  RxStatus s = checkFrame(b, n, linkedDevId);                               // 1-6
+  if (s != RX_OK) return s;
+  if (b[3] != TYPE_ACK) return RX_WRONG_TYPE;
+  if (n != 12) return RX_MALFORMED;                                         // 7
+  a.cmdId = b[7]; a.cmdCode = b[8]; a.result = b[9];
   return RX_OK;
 }
 

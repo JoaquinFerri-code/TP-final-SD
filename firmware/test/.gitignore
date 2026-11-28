@@ -1,4 +1,5 @@
 test_pc
 test_unit_ble
+test_unit_radio
 *.exe
 .deps/

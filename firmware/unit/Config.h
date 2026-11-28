@@ -49,6 +49,38 @@ constexpr float    GPS_JUMP_SLACK_M  = 10.0f;   // tolerancia por ruido GPS en s
 // ---- REQUEST_TELEMETRY (lo manda la unidad sola, al arrancar y al conectarse la app) ----
 constexpr uint32_t REQ_TELEMETRY_MIN_GAP_MS = 10000;  // como mucho uno cada 10 s (cuida el aire LoRa)
 
+// ---- Radio con el collar ----
+// 1 = placa real con SX1278 (RadioLoRa). 0 = RadioSim por el puerto serie (Wokwi, o
+// placa conectada a un collar simulado). Para Wokwi: RADIO_USE_LORA 0 y OB_BLE_ENABLED 0.
+#define RADIO_USE_LORA 1
+// Solo RadioSim: 1 = tramas en hexadecimal por el Monitor Serie (pruebas a mano, admite
+// lineas de diagnostico "#"); 0 = bytes crudos 115200 8N1 (puente con el collar; sin texto).
+#define RADIOSIM_HEX_MONITOR 1
+
+// Parametros fisicos OBLIGATORIOS del acuerdo (spec Parte I §1). No cambiarlos.
+constexpr long    LORA_FREQ_HZ   = 433175000L;  // 433.175 MHz
+constexpr long    LORA_BW_HZ     = 125000L;     // 125 kHz
+constexpr int     LORA_SF        = 7;           // SF7
+constexpr int     LORA_CR_DENOM  = 5;           // CR 4/5
+constexpr int     LORA_SYNC_WORD = 0x12;
+constexpr int     LORA_TX_DBM    = 14;
+constexpr long    LORA_PREAMBLE  = 8;           // simbolos (+ CRC fisico activado en RadioLoRa)
+constexpr uint32_t RADIO_RETRY_MS = 5000;       // si la radio no arranco, se reintenta cada 5 s
+
+// ---- Comandos por LoRa (spec Parte I §4.1) ----
+constexpr uint8_t  CMD_MAX_SENDS = 4;           // envio inicial + hasta 3 reintentos, mismo CMD_ID
+constexpr uint32_t CMD_RETRY_MS  = 1000;        // 1 reintento por segundo
+constexpr uint32_t CMD_WINDOW_MS = 100;         // ESCUCHA_CONTINUA=0: enviar dentro de los 100 ms tras la telemetria
+
+// ---- Enlace con el collar (spec Parte I §4.3 y §4.5) ----
+constexpr uint8_t  SEQ_HISTORY_LEN        = 4;    // SEQ recordados para descartar duplicados
+constexpr uint32_t LINK_OFFLINE_MIN_S     = 60;   // collar_online = false tras max(2*I + 30 s, 60 s)
+constexpr uint32_t LINK_OFFLINE_SLACK_S   = 30;
+constexpr uint32_t LINK_OFFLINE_SAVE_S    = 360;  // si no se conoce I y el collar esta en MODO_AHORRO
+// RSSI/SNR publicados: 0 = del ultimo paquete (PAUTAS §1.3); N > 0 = media movil
+// exponencial con peso 1/2^N (GUIA §7.2 propone suavizar). Ver ESTADO_UNIDAD.
+constexpr uint8_t  LINK_EMA_SHIFT         = 0;
+
 // ---- Rangos de los comandos (acuerdo) ----
 constexpr uint16_t INTERVAL_MIN_S    = 5;       // report_interval_s: 5..3600
 constexpr uint16_t INTERVAL_MAX_S    = 3600;
