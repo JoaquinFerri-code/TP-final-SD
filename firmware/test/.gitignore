@@ -1,0 +1,4 @@
+test_pc
+test_unit_ble
+*.exe
+.deps/
