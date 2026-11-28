@@ -22,14 +22,25 @@ enum RejectReason : uint8_t {
   REJ_HDOP = 3,     // geometria mala (HDOP alto)
   REJ_JUMP = 4,     // salto fisicamente imposible
   REJ_RANGE = 5,    // coordenada fuera de rango o (0,0)
-  REJ_SILENT = 6    // no llegan lecturas validas
+  REJ_SILENT = 6,   // no llegan lecturas validas
+  REJ_FIX_DIM = 7   // GSA no informa un fix 2D/3D valido
 };
+
+// millis() desborda cada ~49.7 dias. La resta unsigned normal sirve para ese
+// wrap-around, pero un now levemente anterior a since por error del llamador
+// parece un intervalo de ~49 dias. Estos intervalos son cortos, asi que usamos
+// la mitad del rango de uint32_t para distinguir ambos casos.
+inline uint32_t elapsedMs(uint32_t now, uint32_t since) {
+  if (now < since && (since - now) < 0x80000000UL) return 0;
+  return (uint32_t)(now - since);
+}
 
 struct GpsReading {
   bool     hasLocation = false;
   int32_t  latE6 = 0;                 // grados x 10^6 (negativo = S)
   int32_t  lonE6 = 0;                 // grados x 10^6 (negativo = W)
   uint8_t  sats = 0;
+  uint8_t  fixType = 0;               // 0 desconocido/sin fix, 1=2D, 2=3D (GSA)
   uint16_t hdopX100 = HDOP_UNKNOWN;
   int32_t  altCm = ALT_UNKNOWN;       // altitud en centimetros
   uint8_t  fixQuality = FIXQ_UNKNOWN; // campo 6 de GGA: 0=invalido 1=GPS 2=DGPS ...
@@ -64,12 +75,13 @@ public:
         (r.latE6 == 0 && r.lonE6 == 0)) return rejectWith(REJ_RANGE);
     if (r.sats < GPS_MIN_SATS) return rejectWith(REJ_SATS);
     if (r.hdopX100 == HDOP_UNKNOWN || r.hdopX100 > GPS_MAX_HDOP_X100) return rejectWith(REJ_HDOP);
+    if (r.fixType != 1 && r.fixType != 2) return rejectWith(REJ_FIX_DIM);
 
     // Plausibilidad cinematica. dt se mide desde el ultimo fix ACEPTADO,
     // asi la distancia permitida crece mientras se descartan lecturas
     // y tras un corte largo una posicion lejana pero posible se acepta.
     if (s_.hasFix) {
-      float dtS = (float)(uint32_t)(nowMs - s_.lastFixMs) / 1000.0f;
+      float dtS = (float)elapsedMs(nowMs, s_.lastFixMs) / 1000.0f;
       float cosLat = cosf((float)r.latE6 * 1.0e-6f * 0.017453292f);
       float dLatM = (float)(r.latE6 - s_.latE6) * 0.111195f;
       float dLonM = (float)(r.lonE6 - s_.lonE6) * 0.111195f * cosLat;
@@ -78,7 +90,7 @@ public:
     }
 
     s_.hasFix = true;
-    s_.fixType = (r.sats >= 4) ? 2 : 1;
+    s_.fixType = r.fixType;
     s_.latE6 = r.latE6;  s_.lonE6 = r.lonE6;
     s_.lastFixMs = nowMs;
     s_.reject = REJ_NONE;
@@ -89,7 +101,7 @@ public:
 
   // Llamar seguido desde loop(): detecta GPS mudo (estado seguro).
   void tick(uint32_t nowMs) {
-    if ((uint32_t)(nowMs - s_.lastReadingMs) > GPS_SILENCE_MS && s_.reject != REJ_SILENT) {
+    if (elapsedMs(nowMs, s_.lastReadingMs) > GPS_SILENCE_MS && s_.reject != REJ_SILENT) {
       s_.quality = GPSQ_INVALID;  s_.reject = REJ_SILENT;
       s_.sats = 0;  s_.hdopX100 = HDOP_UNKNOWN;
       s_.altCm = ALT_UNKNOWN;  s_.fixQuality = FIXQ_UNKNOWN;
@@ -98,8 +110,8 @@ public:
 
   uint16_t fixAgeSeconds(uint32_t nowMs) const {
     if (!s_.hasFix) return 0xFFFF;                       // nunca hubo fix
-    uint32_t age = (uint32_t)(nowMs - s_.lastFixMs) / 1000UL;
-    return (age > 0xFFFEUL) ? 0xFFFE : (uint16_t)age;
+    uint32_t age = elapsedMs(nowMs, s_.lastFixMs) / 1000UL;
+    return (age >= 0xFFFFUL) ? 0xFFFF : (uint16_t)age;
   }
 
   // true si la ultima posicion aceptada es lo bastante reciente para informarla

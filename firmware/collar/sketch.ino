@@ -6,7 +6,15 @@
 #include "GpsFilter.h"
 #include "GpsAdapter.h"
 #include "Protocol.h"
+#if defined(COLLAR_USE_LORA)
+#include "RadioLoRa.h"
+RadioLoRa    radio;
+#else
 #include "RadioSim.h"
+RadioSim     radio;
+#endif
+bool radioReady = false;
+uint32_t lastRadioRetryMs = 0;
 
 // Pines (propios de la placa/diagrama, por eso viven aca y no en Config.h)
 constexpr uint8_t PIN_BUZZER = 5;
@@ -15,8 +23,8 @@ constexpr uint8_t PIN_BAT    = A0;
 
 TinyGPSPlus   gps;
 TinyGPSCustom gpsFixQ(gps, "GPGGA", 6);   // campo 6 de GGA: fix quality
+TinyGPSCustom gpsFixDim(gps, "GPGSA", 2);  // campo 2 de GSA: dimension 1/2/3
 GpsFilter   gpsFilter;
-RadioSim    radio;
 
 uint8_t txBuf[Proto::MAX_LEN];
 uint8_t rxBuf[Proto::MAX_LEN];
@@ -36,6 +44,7 @@ bool     actuatorsOn = false;
 // Idempotencia de comandos
 bool    hasLastCmd = false;
 uint8_t lastCmdId = 0;
+uint8_t lastCmdCode = 0;
 uint8_t lastAckResult = Proto::ACK_OK;
 
 // ---------------------------------------------------------------------
@@ -51,6 +60,7 @@ static const __FlashStringHelper* reasonText(uint8_t r) {
     case REJ_JUMP:   return F("rechazada: salto imposible");
     case REJ_RANGE:  return F("rechazada: coordenada invalida");
     case REJ_SILENT: return F("GPS mudo");
+    case REJ_FIX_DIM: return F("rechazada: dimension GPS desconocida");
     default:         return F("?");
   }
 }
@@ -67,15 +77,18 @@ static void logGps() {
 #endif
 
 // ---------------------------------------------------------------------
-void feedNextSimulatedNmea() {
-  const char* ptr = (const char*)pgm_read_ptr(&NMEA_ROUTE[routeIdx]);
+void feedNextSimulatedNmea(uint32_t nowMs) {
+  const char* gsa = NMEA_GSA_3D;
   char c;
+  while ((c = pgm_read_byte(gsa++)) != '\0') gps.encode(c);
+
+  const char* ptr = (const char*)pgm_read_ptr(&NMEA_ROUTE[routeIdx]);
   while ((c = pgm_read_byte(ptr++)) != '\0') gps.encode(c);
   routeIdx = (routeIdx + 1) % NMEA_ROUTE_LEN;
 
   GpsReading r;
-  if (readGps(gps, gpsFixQ, r)) {
-    gpsFilter.onReading(r, millis());
+  if (readGps(gps, gpsFixQ, gpsFixDim, r)) {
+    gpsFilter.onReading(r, nowMs);
     LOG_GPS();
   }
 }
@@ -85,6 +98,7 @@ uint8_t readBatteryPct() {
 }
 
 void sendTelemetry(bool forceFw) {
+  if (!radioReady) return;
   uint32_t now = millis();
   const GpsState& g = gpsFilter.state();
   bool usable = gpsFilter.positionUsable(now);   // posicion vieja => FIX=0 y lat/lon=0
@@ -113,7 +127,7 @@ void sendTelemetry(bool forceFw) {
   d.qflags = Proto::makeQFlags(g.quality, g.reject);
 
   size_t len = Proto::buildTelemetry(txBuf, COLLAR_DEV_ID, d);
-  radio.send(txBuf, len);
+  if (!radio.send(txBuf, len)) return;
   seq++;
   if (bootFramesLeft > 0) bootFramesLeft--;
 }
@@ -124,7 +138,7 @@ void handleIncomingFrame(const uint8_t* buf, size_t len) {
 
   // Idempotencia: misma orden retransmitida => reenviar el ACK, no re-ejecutar
   if (hasLastCmd && cmd.id == lastCmdId) {
-    size_t n = Proto::buildAck(txBuf, COLLAR_DEV_ID, cmd.id, cmd.code, lastAckResult);
+    size_t n = Proto::buildAck(txBuf, COLLAR_DEV_ID, cmd.id, lastCmdCode, lastAckResult);
     radio.send(txBuf, n);
     return;
   }
@@ -157,7 +171,7 @@ void handleIncomingFrame(const uint8_t* buf, size_t len) {
       break;
   }
 
-  hasLastCmd = true; lastCmdId = cmd.id; lastAckResult = result;
+  hasLastCmd = true; lastCmdId = cmd.id; lastCmdCode = cmd.code; lastAckResult = result;
   size_t n = Proto::buildAck(txBuf, COLLAR_DEV_ID, cmd.id, cmd.code, result);
   radio.send(txBuf, n);
 
@@ -176,9 +190,10 @@ void updateActuators(uint32_t now) {
 void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_LED, OUTPUT);
-  radio.begin();
+  radioReady = radio.begin();
+  lastRadioRetryMs = millis();
 
-  feedNextSimulatedNmea();
+  feedNextSimulatedNmea(millis());
   sendTelemetry(true);
   lastTelemetryMs = lastNmeaStepMs = millis();
 
@@ -189,9 +204,16 @@ void loop() {
   wdt_reset();
   uint32_t now = millis();
 
+  // Si el modulo no respondio al iniciar, reintenta sin bloquear el resto del
+  // collar; una falla temporal de SPI/radio no deja el sistema detenido.
+  if (!radioReady && (uint32_t)(now - lastRadioRetryMs) >= RADIO_RETRY_MS) {
+    lastRadioRetryMs = now;
+    radioReady = radio.begin();
+  }
+
   if (now - lastNmeaStepMs >= NMEA_STEP_MS) {    // nueva lectura GPS simulada
     lastNmeaStepMs = now;
-    feedNextSimulatedNmea();
+    feedNextSimulatedNmea(now);
   }
   gpsFilter.tick(now);                           // detecta GPS mudo (estado seguro)
 
@@ -203,5 +225,5 @@ void loop() {
   updateActuators(now);
 
   size_t n;
-  while ((n = radio.receive(rxBuf, sizeof(rxBuf))) > 0) handleIncomingFrame(rxBuf, n);
+  while (radioReady && (n = radio.receive(rxBuf, sizeof(rxBuf))) > 0) handleIncomingFrame(rxBuf, n);
 }

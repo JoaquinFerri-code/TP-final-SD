@@ -10,6 +10,14 @@
 constexpr uint16_t COLLAR_DEV_ID = 0x0201;      // Grupo 2, collar 1
 constexpr uint8_t  FW_MAJOR = 1, FW_MINOR = 0, FW_PATCH = 0;
 
+// Pines SPI del Nano + Ra-01. La implementacion RadioLoRa los usa solo en
+// hardware real; RadioSim no ocupa estos pines.
+constexpr long     COLLAR_LORA_FREQUENCY_HZ = 433175000L;
+constexpr uint8_t  COLLAR_LORA_NSS = 10;
+constexpr uint8_t  COLLAR_LORA_RESET = 9;
+constexpr uint8_t  COLLAR_LORA_DIO0 = 2;
+constexpr uint32_t RADIO_RETRY_MS = 5000UL;
+
 // ---- Telemetria ----
 constexpr uint16_t DEFAULT_REPORT_INTERVAL_S = 5;  // SET_INTERVAL lo cambia (5..3600)
 constexpr uint8_t  BOOT_FRAMES = 3;                // tramas con REINICIO=1 tras un reset

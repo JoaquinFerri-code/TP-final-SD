@@ -15,10 +15,10 @@ inline int32_t rawToE6(const RawDegrees& d) {
 // Devuelve true si hay una lectura nueva. Importante: isUpdated() se consulta
 // ANTES de leer valores, porque rawLat() y value() lo ponen en false.
 //
-// fixQ debe declararse en el sketch como:  TinyGPSCustom gpsFixQ(gps, "GPGGA", 6);
-// (campo 6 de GGA = fix quality). Se usa TinyGPSCustom porque FixQuality() recien
-// existe en TinyGPSPlus 1.1.0, y Wokwi trae una version anterior (1.0.x).
-inline bool readGps(TinyGPSPlus& g, TinyGPSCustom& fixQ, GpsReading& out) {
+// fixQ: GGA term 6 (calidad del fix); fixDim: GSA term 2 (dimension 1/2/3).
+// Se usa TinyGPSCustom porque FixQuality() recien existe en TinyGPSPlus 1.1.0,
+// y Wokwi trae una version anterior (1.0.x).
+inline bool readGps(TinyGPSPlus& g, TinyGPSCustom& fixQ, TinyGPSCustom& fixDim, GpsReading& out) {
   if (!g.location.isUpdated()) return false;
   out = GpsReading();
   out.hasLocation = g.location.isValid();
@@ -38,6 +38,10 @@ inline bool readGps(TinyGPSPlus& g, TinyGPSCustom& fixQ, GpsReading& out) {
   if (fixQ.isValid()) {
     int q = atoi(fixQ.value());
     out.fixQuality = (q >= 0 && q <= 9) ? (uint8_t)q : FIXQ_UNKNOWN;
+  }
+  if (fixDim.isValid()) {
+    int dim = atoi(fixDim.value());
+    out.fixType = (dim == 2) ? 1 : (dim == 3) ? 2 : 0;
   }
   return true;
 }

@@ -89,13 +89,14 @@ int main() {
 
   printf("== 4) Ruta NMEA con TinyGPS++ real + GpsFilter\n");
   {
-    TinyGPSPlus gps; TinyGPSCustom gpsFixQ(gps, "GPGGA", 6); GpsFilter f;
+    TinyGPSPlus gps; TinyGPSCustom gpsFixQ(gps, "GPGGA", 6); TinyGPSCustom gpsFixDim(gps, "GPGSA", 2); GpsFilter f;
     struct Exp { bool acc; uint8_t reason; };
     Exp exp[5] = { {true,REJ_NONE}, {true,REJ_NONE}, {false,REJ_SATS}, {false,REJ_JUMP}, {true,REJ_NONE} };
     uint32_t now = 0;
     for (int i=0;i<5;i++) {
+      const char* gsa=NMEA_GSA_3D; while (*gsa) gps.encode(*gsa++);
       const char* p = NMEA_ROUTE[i]; while (*p) gps.encode(*p++);
-      GpsReading r; bool upd = readGps(gps, gpsFixQ, r);
+      GpsReading r; bool upd = readGps(gps, gpsFixQ, gpsFixDim, r);
       CHECK(upd, "TinyGPS++ acepto la sentencia (checksum OK)");
       f.onReading(r, now);
       const GpsState& s = f.state();
@@ -103,7 +104,7 @@ int main() {
              r.latE6, r.lonE6, r.sats, r.hdopX100, r.altCm, r.fixQuality, s.reject==REJ_NONE?"ACEPTA":"RECHAZA", s.reject, s.quality);
       CHECK((s.reject==REJ_NONE)==exp[i].acc && s.reject==exp[i].reason, "decision esperada del filtro");
       if (i==0) { CHECK(r.latE6==-38005400 && r.lonE6==-57542600, "lat/lon exactos (S/W negativos)");
-                  CHECK(r.sats==8 && r.hdopX100==110 && r.altCm==1500 && r.fixQuality==1, "sats/hdop/alt/fixQuality");
+                  CHECK(r.sats==8 && r.hdopX100==110 && r.altCm==1500 && r.fixQuality==1 && r.fixType==2, "sats/hdop/alt/fixQuality y dimension 3D");
                   CHECK(s.quality==GPSQ_HIGH, "L0 calidad alta"); }
       if (i==1) CHECK(s.quality==GPSQ_HIGH, "L1 calidad alta");
       if (i==2 || i==3) { CHECK(s.hasFix && s.latE6==-38005433 && s.lonE6==-57542633, "rechazada => conserva la ultima posicion buena (L1)");
@@ -111,7 +112,7 @@ int main() {
       now += 5000;
     }
     // Silencio y estado seguro
-    GpsFilter g; GpsReading r; r.hasLocation=true; r.latE6=-38005400; r.lonE6=-57542600; r.sats=8; r.hdopX100=110;
+    GpsFilter g; GpsReading r; r.hasLocation=true; r.latE6=-38005400; r.lonE6=-57542600; r.sats=8; r.hdopX100=110; r.fixType=2;
     g.onReading(r, 1000);
     CHECK(g.positionUsable(1000+29000), "posicion usable a 29 s");
     CHECK(!g.positionUsable(1000+31000), "posicion vieja (>30 s) => se informa FIX=0");
@@ -126,13 +127,36 @@ int main() {
     z.latE6=91000000; z.lonE6=1; h.onReading(z,0); CHECK(h.state().reject==REJ_RANGE, "lat > 90 rechazada");
     GpsReading nh; nh.hasLocation=true; nh.latE6=100; nh.lonE6=100; nh.sats=8; h.onReading(nh,0); CHECK(h.state().reject==REJ_HDOP, "HDOP desconocido => rechazada");
     // salto aceptable tras corte largo: 2 km a los 200 s = 10 m/s
-    GpsFilter j; GpsReading a1; a1.hasLocation=true; a1.latE6=-38005400; a1.lonE6=-57542600; a1.sats=8; a1.hdopX100=100;
+    GpsFilter j; GpsReading a1; a1.hasLocation=true; a1.latE6=-38005400; a1.lonE6=-57542600; a1.sats=8; a1.hdopX100=100; a1.fixType=2;
     j.onReading(a1,0); GpsReading a2=a1; a2.latE6 -= 18000; // ~2 km
     j.onReading(a2,200000); CHECK(j.state().reject==REJ_NONE, "tras 200 s un desplazamiento de 2 km (10 m/s) es plausible");
     GpsFilter k; k.onReading(a1,0); k.onReading(a2,5000); CHECK(k.state().reject==REJ_JUMP, "el mismo desplazamiento en 5 s es imposible");
   }
 
-  printf("== 5) Telemetria completa de la variante (TLV 0x20 + 0x21)\n");
+  printf("== 5) Tiempos: desfase hacia atras y wrap-around de millis()\n");
+  { CHECK(elapsedMs(999,1000)==0, "un now 1 ms anterior se trata como 0 transcurrido");
+    CHECK(elapsedMs(0x00000010UL,0xFFFFFFF0UL)==32, "wrap-around real de millis conserva el tiempo transcurrido");
+    GpsFilter f; GpsReading r; r.hasLocation=true; r.latE6=-38005400; r.lonE6=-57542600; r.sats=8; r.hdopX100=110; r.fixType=2;
+    f.onReading(r,1000);
+    f.tick(999); CHECK(f.state().reject==REJ_NONE, "tick ligeramente anterior no marca GPS mudo");
+    CHECK(f.fixAgeSeconds(999)==0, "edad con now ligeramente anterior se mantiene en cero");
+    GpsReading far=r; far.latE6-=1000; // ~111 m: con dt=0 debe seguir siendo salto
+    f.onReading(far,999); CHECK(f.state().reject==REJ_JUMP, "tiempo anterior no abre artificialmente el limite de velocidad");
+    GpsFilter ages; ages.onReading(r,0);
+    CHECK(ages.fixAgeSeconds(65534UL*1000UL)==0xFFFE, "FIX_AGE conserva 65534 s antes del marcador reservado");
+    CHECK(ages.fixAgeSeconds(65535UL*1000UL)==0xFFFF, "FIX_AGE usa 0xFFFF desde 65535 s como dice el protocolo");
+    GpsFilter w; w.onReading(r,0xFFFFFFF0UL);
+    w.tick(0x00000010UL); CHECK(w.state().reject==REJ_NONE, "wrap-around real no marca GPS mudo");
+    CHECK(w.fixAgeSeconds(0x00000010UL)==0, "edad de fix correcta tras wrap-around"); }
+
+  printf("== 6) Dimension FIX informada por GSA\n");
+  { GpsReading r; r.hasLocation=true; r.latE6=-38005400; r.lonE6=-57542600; r.sats=8; r.hdopX100=110; r.fixType=1;
+    GpsFilter f; f.onReading(r,1000);
+    CHECK(f.state().reject==REJ_NONE && f.state().fixType==1, "FIX 2D de GSA se conserva como 2D (no se infiere por satelites)");
+    r.fixType=0; GpsFilter unknown; unknown.onReading(r,1000);
+    CHECK(unknown.state().reject==REJ_FIX_DIM, "dimension GSA ausente/invalida no se anuncia como 3D"); }
+
+  printf("== 7) Telemetria completa de la variante (TLV 0x20 + 0x21)\n");
   { TelemetryData d; d.seq=7; d.fixType=2; d.latE6=-38005400; d.lonE6=-57542600; d.batPct=80; d.fixAgeS=0;
     d.includeFw=true; d.fwMajor=1; d.includeGpsQuality=true; d.sats=8; d.hdopX100=110;
     d.includeGpsExt=true; d.fixQuality=1; d.altCm=1500; d.qflags=makeQFlags(GPSQ_HIGH,REJ_NONE);
