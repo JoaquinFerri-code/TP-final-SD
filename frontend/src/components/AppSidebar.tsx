@@ -2,15 +2,16 @@
 
 /**
  * Barra lateral coral (reemplaza al encabezado): arriba el logo y el nombre de la
- * app, después las secciones con su ícono y abajo el usuario y "Salir". En el
- * celular (< 768 px) pasa a ser una barra de íconos fija abajo (solo CSS).
+ * app, con sesión un saludo con el nombre del usuario (`/auth/me`), después las
+ * secciones con su ícono y abajo "Salir". En el celular (< 768 px) pasa a ser una
+ * barra de íconos fija abajo, sin el saludo (solo CSS).
  * Sin sesión ofrece "Ingresar" y "Crear cuenta". No se muestra en el login ni en
  * el registro: ahí el logo está en su panel (ver AuthLayout).
  */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { APP_NAME } from '@/lib/brand';
-import { BrandMark, Icon, type IconName } from './Icons';
+import { BrandMark, Icon, UserAvatar, type IconName } from './Icons';
 import { useSession } from './SessionProvider';
 
 /** Pantallas sin barra: el logo ya está en su panel. */
@@ -65,6 +66,22 @@ export function AppSidebar() {
         <BrandMark size={40} />
         <span>{APP_NAME}</span>
       </Link>
+      {session.status === 'authenticated' && (
+        <div className="sidebar-greeting">
+          <UserAvatar />
+          <p className="sidebar-hello">
+            <span>¡Hola,</span>
+            <span className="sidebar-hello-name" title={session.user.name}>
+              {session.user.name}
+            </span>
+            <span>!</span>
+            <span className="sidebar-hello-wave" aria-hidden="true">
+              👋
+            </span>
+          </p>
+          <p className="sidebar-hello-sub">¿A quién buscamos hoy?</p>
+        </div>
+      )}
       <nav className="sidebar-nav" aria-label="Principal">
         <ul className="sidebar-links">
           {sections.map((section) => (
@@ -82,10 +99,6 @@ export function AppSidebar() {
         </ul>
         {session.status === 'authenticated' && (
           <div className="sidebar-foot">
-            <p className="sidebar-user" title={session.user.email}>
-              <Icon name="user" size={20} />
-              <span>{session.user.name}</span>
-            </p>
             <button
               type="button"
               className="sidebar-link"

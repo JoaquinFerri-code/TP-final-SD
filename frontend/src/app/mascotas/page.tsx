@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { IconCircle } from '@/components/Icons';
+import { IconCircle, PetDrawing, petKind } from '@/components/Icons';
 import { Loading } from '@/components/Loading';
 import { PageBand } from '@/components/PageBand';
 import { RequireAuth } from '@/components/RequireAuth';
@@ -55,8 +55,8 @@ function PetAvatar({ pet }: { pet: Pet }) {
     );
   }
   return (
-    <span className="pet-avatar pet-avatar-initial" aria-hidden="true">
-      {pet.name.trim().charAt(0).toUpperCase() || '?'}
+    <span className="pet-avatar pet-avatar-drawing" aria-hidden="true">
+      <PetDrawing species={pet.species} size={64} />
     </span>
   );
 }
@@ -75,8 +75,12 @@ function PetItem({
     .join(' · ');
   const birth = formatBirthDate(pet.birthDate);
   return (
-    <li className={`pet-card tone-${toneFor(pet.id)}`}>
-      <PetAvatar pet={pet} />
+    <li
+      className={`pet-card tone-${toneFor(pet.id)} species-${petKind(pet.species)}`}
+    >
+      <div className="pet-figure">
+        <PetAvatar pet={pet} />
+      </div>
       <div className="pet-info">
         <h2 className="pet-name">{pet.name}</h2>
         <p className="pet-meta">{details}</p>
@@ -88,7 +92,7 @@ function PetItem({
       <div className="pet-actions">
         <Link
           href={`/mascotas/${encodeURIComponent(pet.id)}/collar`}
-          className="button button-secondary"
+          className="button button-species"
           aria-label={`Collar de ${pet.name}`}
         >
           Collar
@@ -104,7 +108,7 @@ function PetItem({
         )}
         <Link
           href={`/mascotas/${encodeURIComponent(pet.id)}/editar`}
-          className="button button-secondary"
+          className="button button-species"
           aria-label={`Editar ${pet.name}`}
         >
           Editar

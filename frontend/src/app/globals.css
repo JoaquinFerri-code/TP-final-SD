@@ -276,18 +276,69 @@ pre {
   color: var(--auth-panel);
 }
 
-.sidebar-user {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0.25rem 0.9rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+/*
+ * Saludo (con sesión, desde 768 px): avatar en un círculo pastel, "¡Hola, <nombre>!"
+ * y una frase más chica. Un nombre largo se corta con "…" sin ensanchar la barra.
+ * Texto blanco sobre el coral, como el resto de la barra (≥ 4,5:1).
+ */
+.sidebar-greeting {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.85rem 0.5rem 1rem;
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.12);
+  text-align: center;
 }
 
-.sidebar-user .icon {
+.user-avatar {
+  display: block;
   flex: none;
+  margin-bottom: 0.35rem;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #ffefbf;
+  overflow: hidden;
+}
+
+.user-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.sidebar-hello {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3em;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sidebar-hello > span {
+  flex: none;
+}
+
+.sidebar-hello > .sidebar-hello-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: -0.3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-hello-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.3;
 }
 
 /* Celular: barra de íconos fija abajo (Mis mascotas, Mapa, Diagnóstico, Salir). */
@@ -305,7 +356,7 @@ pre {
   }
 
   .sidebar-brand,
-  .sidebar-user {
+  .sidebar-greeting {
     display: none;
   }
 
@@ -1107,7 +1158,7 @@ pre {
   margin-top: 0.75rem;
 }
 
-/* "Mis mascotas": tarjetas con la foto o la inicial en un círculo pastel */
+/* "Mis mascotas": tarjetas con la foto o el dibujo de la especie (ver .pet-grid) */
 .pet-list {
   list-style: none;
   margin: 0;
@@ -1125,25 +1176,6 @@ pre {
   border-radius: var(--radius);
   background: var(--tone-soft, var(--surface-soft));
   padding: 1rem;
-}
-
-.pet-avatar {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--tone, var(--sky));
-  border: 3px solid var(--tone, var(--sky));
-}
-
-.pet-avatar-initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display-stack);
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--text);
 }
 
 .pet-info {
@@ -1225,10 +1257,146 @@ pre {
  */
 .pet-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  /* Lugar para el cuadrado del dibujo, que sobresale arriba de cada tarjeta. */
+  gap: 2.75rem 1.25rem;
+  padding-top: 1.75rem;
+}
+
+/*
+ * Color de la especie: solo en el cuadrado del dibujo y en "Collar" y "Editar".
+ * Texto marrón oscuro fijo: 7,6 / 6,4 / 8,4:1 en claro y 5,6 / 4,8 / 5,8:1 en
+ * oscuro (gato / perro / otro, WCAG AA).
+ */
+.species-cat {
+  --species: #f8b553;
+}
+
+.species-dog {
+  --species: #94b2ed;
+}
+
+.species-other {
+  --species: #d1d161;
+}
+
+@media (prefers-color-scheme: dark) {
+  .species-cat {
+    --species: #d99a45;
+  }
+
+  .species-dog {
+    --species: #7d9ad4;
+  }
+
+  .species-other {
+    --species: #aeae4e;
+  }
 }
 
 .pet-grid .pet-card {
-  align-content: start;
+  --species-ink: #3b2a22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1rem 1rem;
+  text-align: center;
+}
+
+.pet-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin-top: -1.75rem;
+  border-radius: var(--radius);
+  background: var(--species, var(--sky));
+  box-shadow: var(--shadow);
+}
+
+/* Foto o dibujo de la mascota, dentro del cuadrado. */
+.pet-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.pet-avatar-drawing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pet-grid .pet-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.pet-grid .pet-actions {
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  margin-top: auto;
+}
+
+/* Píldoras más compactas, pero con 44 px de alto para el dedo. */
+.pet-grid .pet-actions .button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  font-size: 0.95rem;
+}
+
+.button-species,
+.button-species:hover:not(:disabled) {
+  background: var(--species);
+  border-color: var(--species);
+  color: var(--species-ink);
+}
+
+/* Al pasar el mouse, el borde en marrón (no cambia el fondo ni el contraste). */
+.button-species:hover:not(:disabled) {
+  border-color: var(--species-ink);
+}
+
+/*
+ * Con mouse: la tarjeta se eleva 4 px con más sombra (también con el foco del
+ * teclado adentro). `transform` no mueve a las vecinas.
+ */
+@media (hover: hover) {
+  .pet-grid .pet-card {
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+
+  .pet-grid .pet-card:hover,
+  .pet-grid .pet-card:focus-within {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 22px rgba(80, 40, 20, 0.16);
+  }
+}
+
+@media (hover: hover) and (prefers-color-scheme: dark) {
+  .pet-grid .pet-card:hover,
+  .pet-grid .pet-card:focus-within {
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .pet-grid .pet-card {
+    transition: none;
+  }
+
+  .pet-grid .pet-card:hover,
+  .pet-grid .pet-card:focus-within {
+    transform: none;
+  }
 }
 
 .pager {
