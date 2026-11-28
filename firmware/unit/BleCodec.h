@@ -55,6 +55,7 @@ struct CollarFix {
   uint8_t  sats     = 0;       // del TLV 0x20
   uint16_t hdopX100 = HDOP_UNKNOWN;
   uint16_t fixAgeS  = 0;       // FIX_AGE de la telemetria (0xFFFF = nunca hubo fix)
+  bool     jumpRejected = false; // lo pone JumpFilter (sketch): salto fisicamente imposible
 };
 
 // FIX de LoRa (0/1/2) -> fix de BLE (0/2/3). Cualquier otro valor = sin fix.
@@ -81,6 +82,7 @@ inline uint8_t publishedFix(const CollarFix& c) {
     if (c.sats < GPS_MIN_SATS) return 0;
     if (c.hdopX100 == HDOP_UNKNOWN || c.hdopX100 > GPS_MAX_HDOP_X100) return 0;
   }
+  if (c.jumpRejected) return 0;                          // salto imposible (JumpFilter.h), con o sin TLV 0x20
   return fix;
 }
 
@@ -165,6 +167,33 @@ inline bool argValid(uint8_t opcode, uint16_t arg) {
     case OP_FIND_ME:      return arg <= FIND_ME_MAX_S;
     default:              return false;
   }
+}
+
+// ---------- FW_VERSION ----------
+// TLV 0x01 del collar (major, minor, patch) -> texto UTF-8 "M.m.p" (PAUTAS §1.1).
+// Peor caso "255.255.255" = 11 caracteres + '\0' (el perfil admite hasta 16).
+constexpr size_t FW_TEXT_LEN = 12;
+
+inline char* putDecimal(char* p, uint8_t v) {
+  if (v >= 100) *p++ = (char)('0' + v / 100);
+  if (v >= 10)  *p++ = (char)('0' + (v / 10) % 10);
+  *p++ = (char)('0' + v % 10);
+  return p;
+}
+
+inline void fwVersionText(uint8_t major, uint8_t minor, uint8_t patch, char out[FW_TEXT_LEN]) {
+  char* p = putDecimal(out, major);
+  *p++ = '.';
+  p = putDecimal(p, minor);
+  *p++ = '.';
+  p = putDecimal(p, patch);
+  *p = '\0';
+}
+
+// true si la version que trae el TLV es distinta de la guardada (hay que actualizar).
+// Si es igual no se toca nada: el valor guardado se preserva.
+inline bool fwChanged(const uint8_t cur[3], uint8_t major, uint8_t minor, uint8_t patch) {
+  return cur[0] != major || cur[1] != minor || cur[2] != patch;
 }
 
 // ---------- Advertising ----------

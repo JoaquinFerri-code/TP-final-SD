@@ -19,8 +19,12 @@ constexpr uint16_t LINKED_COLLAR_DEV_ID = 0x0201;   // valor de prueba (Wokwi es
 constexpr uint32_t ALERT_BEEP_MS        = 300;
 constexpr uint32_t DISPLAY_REFRESH_MS   = 1000;
 
-// ---- Firmware de la unidad ----
-#define UNIT_FW_VERSION "1.0.0"               // FW_VERSION por BLE (texto UTF-8, max 16 bytes)
+// ---- FW_VERSION (BLE) ----
+// FW_VERSION es la version del COLLAR: sale del TLV 0x01 de su telemetria (PAUTAS §1.1).
+// Este valor se publica solo hasta que llega el primer TLV 0x01; despues se
+// preserva el ultimo recibido (no vuelve a este default).
+#define FW_VERSION_DEFAULT "1.0.0"
+constexpr uint8_t FW_DEFAULT_MAJOR = 1, FW_DEFAULT_MINOR = 0, FW_DEFAULT_PATCH = 0;  // = FW_VERSION_DEFAULT
 
 // ---- BLE (perfil Ovenbird v1) ----
 // 1 = placa real. 0 = Wokwi: no simula Bluetooth y NimBLEDevice::init puede colgarse.
@@ -37,6 +41,13 @@ constexpr uint8_t  CMD_QUEUE_LEN     = 4;       // comandos de la app en espera 
 constexpr uint16_t GPS_MAX_HDOP_X100 = 500;     // HDOP > 5.0 => se publica fix 0
 constexpr uint8_t  GPS_MIN_SATS      = 4;       // menos de 4 satelites => fix 0
 constexpr uint16_t FIX_STALE_S       = 30;      // posicion mas vieja => fix 0 (no se republica como nueva)
+// Saltos imposibles: mismos valores que collar/Config.h. La unidad los vuelve a
+// chequear porque la trama puede venir de un collar de otro grupo que no filtra.
+constexpr float    GPS_MAX_SPEED_MPS = 15.0f;   // 54 km/h: mas rapido que un perro
+constexpr float    GPS_JUMP_SLACK_M  = 10.0f;   // tolerancia por ruido GPS en saltos cortos
+
+// ---- REQUEST_TELEMETRY (lo manda la unidad sola, al arrancar y al conectarse la app) ----
+constexpr uint32_t REQ_TELEMETRY_MIN_GAP_MS = 10000;  // como mucho uno cada 10 s (cuida el aire LoRa)
 
 // ---- Rangos de los comandos (acuerdo) ----
 constexpr uint16_t INTERVAL_MIN_S    = 5;       // report_interval_s: 5..3600

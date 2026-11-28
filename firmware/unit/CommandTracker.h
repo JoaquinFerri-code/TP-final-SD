@@ -40,7 +40,7 @@ public:
       if (!pending_[i].used) {
         pending_[i].used = true;
         pending_[i].cmdId = cmdId;
-        pending_[i].loraId = nextLoraId_++;
+        pending_[i].loraId = allocLoraId();
         loraIdOut = pending_[i].loraId;
         return NEW;
       }
@@ -66,6 +66,16 @@ public:
     done_[doneNext_].result = result;
     doneNext_ = (uint8_t)((doneNext_ + 1) % DONE_LEN);
   }
+
+  // UNICO contador de CMD_ID de LoRa de la unidad: lo usan los comandos de la app
+  // (begin) y los que manda la unidad sola (REQUEST_TELEMETRY). Si dos comandos
+  // compartieran CMD_ID, el collar contestaria el ACK viejo sin ejecutar el nuevo.
+  uint8_t allocLoraId() { return nextLoraId_++; }   // u8: da la vuelta 255 -> 0
+
+  // Valor inicial del contador. Se siembra al azar al arrancar: el collar recuerda
+  // el ultimo CMD_ID, y si la unidad se reinicia y vuelve a empezar en el mismo
+  // numero, el collar tomaria el comando nuevo como repetido y no lo ejecutaria.
+  void seedLoraId(uint8_t first) { nextLoraId_ = first; }
 
   uint8_t pendingCount() const {
     uint8_t n = 0;

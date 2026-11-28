@@ -8,6 +8,7 @@
 #include <string>
 #include "BleCodec.h"
 #include "CommandTracker.h"
+#include "JumpFilter.h"
 #include "Protocol.h"
 using namespace ObBle;
 
@@ -150,6 +151,63 @@ int main() {
   { uint8_t uid[UID_LEN] = {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6}; char name[8];
     deviceName(uid, name);
     CHECK(std::string(name) == "OB-E5F6", "UID A1B2C3D4E5F6 => OB-E5F6"); }
+
+  printf("== 8) FW_VERSION desde el TLV 0x01 del collar\n");
+  { char t[FW_TEXT_LEN];
+    fwVersionText(1, 0, 0, t);       CHECK(std::string(t) == "1.0.0", "(1,0,0) => \"1.0.0\"");
+    fwVersionText(0, 10, 3, t);      CHECK(std::string(t) == "0.10.3", "(0,10,3) => \"0.10.3\"");
+    fwVersionText(255, 255, 255, t); CHECK(std::string(t) == "255.255.255" && strlen(t) <= 16,
+                                           "(255,255,255) => \"255.255.255\" (entra en 16 bytes)");
+    // Vector de la spec: telemetria reinicio + FW_VERSION 1.0.0 (TLV en los bytes 21..25)
+    auto v = hex("AA 55 01 01 1C 04 01 00 00 16 FD EF FD 36 FC 85 2A E8 64 00 00 01 03 01 00 00 32 6E");
+    CHECK(v[21] == Proto::TLV_FW_VERSION && v[22] == 3, "vector de la spec: TLV 0x01 de largo 3");
+    fwVersionText(v[23], v[24], v[25], t);
+    CHECK(std::string(t) == FW_VERSION_DEFAULT, "vector de la spec => \"1.0.0\""); }
+  { uint8_t cur[3] = { FW_DEFAULT_MAJOR, FW_DEFAULT_MINOR, FW_DEFAULT_PATCH };
+    char t[FW_TEXT_LEN]; fwVersionText(cur[0], cur[1], cur[2], t);
+    CHECK(std::string(t) == FW_VERSION_DEFAULT, "FW_DEFAULT_* coincide con FW_VERSION_DEFAULT");
+    CHECK(!fwChanged(cur, 1, 0, 0), "TLV igual al default => no se actualiza");
+    CHECK(fwChanged(cur, 1, 2, 0), "TLV distinto => se actualiza");
+    uint8_t now[3] = {1, 2, 0};
+    CHECK(!fwChanged(now, 1, 2, 0), "mismo TLV otra vez => se preserva sin tocar"); }
+
+  printf("== 9) JumpFilter: saltos imposibles\n");
+  { const int32_t LAT = -38005500, LON = -57542600;
+    const int32_t D1850 = 16637, D50 = 450, D8 = 72;   // metros -> grados x 1e6 (1e-6 grados = 0,111195 m)
+    JumpFilter j;
+    CHECK(j.accept(LAT, LON, 0), "primer punto => aceptado");
+    CHECK(!j.accept(LAT + D1850, LON, 10000), "1,85 km en 10 s (~185 m/s, caso L3 de la GUIA) => rechazado");
+    CHECK(j.accept(LAT + D50, LON, 20000), "50 m en 20 s => aceptado (la referencia no se movio al rechazar)");
+    CHECK(j.accept(LAT + D50 + D8, LON, 20000), "8 m con dt 0 => aceptado (tolerancia de 10 m)");
+    CHECK(j.accept(LAT + D50 + D1850, LON, 220000), "1,85 km pasados 200 s => aceptado (el filtro se recupera)"); }
+  { JumpFilter j;
+    j.accept(-38005500, -57542600, 50000);
+    CHECK(j.accept(-38005500, -57542600, 40000), "hora anterior a la referencia, mismo punto => aceptado");
+    CHECK(!j.accept(-38005500 + 16637, -57542600, 40000), "hora anterior y punto lejano => rechazado (dt 0)"); }
+  { JumpFilter j;
+    j.accept(-38005500, -57542600, 0xFFFFF000u);        // justo antes de que millis() de la vuelta
+    CHECK(!j.accept(-38005500 + 16637, -57542600, 0x00001000u), "vuelta de millis(): dt 8 s, salto rechazado"); }
+  { CollarFix c = goodFix(); c.jumpRejected = true;
+    buildLocation(c, 0, out);
+    CHECK(out[10] == 0 && getI32(out) == 0 && getI32(out + 4) == 0, "salto rechazado => fix 0 y lat/lon en 0");
+    c.hasQuality = false; buildLocation(c, 0, out);
+    CHECK(out[10] == 0 && getU16(out + 8) == HDOP_UNKNOWN, "collar sin TLV 0x20 con salto => fix 0, hdop 0xFFFF"); }
+
+  printf("== 10) REQUEST_TELEMETRY y contador de CMD_ID\n");
+  { CHECK(Proto::CMD_REQ_TELEMETRY == 0x03 && opcodeToLora(3) == LORA_CMD_NONE,
+          "la app no puede mandar REQUEST_TELEMETRY (opcode BLE 3 => no soportado)");
+    CommandTracker t; uint8_t r, a = 0, b = 0;
+    t.seedLoraId(250);
+    CHECK(t.allocLoraId() == 250, "semilla 250 => primer CMD_ID 250");
+    t.begin(1, r, a);
+    CHECK(a == 251, "comando de la app usa el mismo contador (251)");
+    CHECK(t.allocLoraId() == 252, "REQUEST_TELEMETRY sigue el contador (252)");
+    t.allocLoraId(); t.allocLoraId(); t.allocLoraId();   // 253, 254, 255
+    t.begin(2, r, b);
+    CHECK(b == 0, "el contador da la vuelta 255 => 0");
+    CHECK(t.pendingCount() == 2, "los pedidos de la unidad no ocupan lugar en el tracker");
+    uint16_t back;
+    CHECK(!t.findByLoraId(252, back), "el ACK de REQUEST_TELEMETRY no se asocia a ningun cmd_id de la app"); }
 
   printf("\n%d verificaciones, %d fallas\n", checks, fails);
   return fails ? 1 : 0;

@@ -53,7 +53,9 @@ public:
     svc->createCharacteristic(OB_UID_UUID, NIMBLE_PROPERTY::READ)->setValue(uid_, ObBle::UID_LEN);
     const uint8_t proto = 1;
     svc->createCharacteristic(OB_PROTO_UUID, NIMBLE_PROPERTY::READ)->setValue(&proto, 1);
-    svc->createCharacteristic(OB_FW_UUID, NIMBLE_PROPERTY::READ)->setValue(fwVersion);
+    // FW_VERSION: arranca con el default y la actualiza setFwVersion() cuando llega el TLV 0x01 del collar.
+    fw_ = svc->createCharacteristic(OB_FW_UUID, NIMBLE_PROPERTY::READ);
+    fw_->setValue(fwVersion);
 
     // Datos: lectura + notificacion. NimBLE agrega solo el descriptor 0x2902 (CCCD).
     location_ = svc->createCharacteristic(OB_LOCATION_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
@@ -91,6 +93,20 @@ public:
     if (!status_) return;
     status_->setValue(bytes, ObBle::STATUS_LEN);
     statusPending_ = true;
+  }
+
+  // Cambia el valor guardado de FW_VERSION. En el perfil v1 es solo lectura (sin
+  // notify): la app ve el valor nuevo la proxima vez que lo lee.
+  void setFwVersion(const char* text) {
+    if (fw_) fw_->setValue(text);
+  }
+
+  // true una sola vez por cada conexion nueva de la app (para pedir REQUEST_TELEMETRY
+  // desde loop(): el callback del stack no ejecuta nada).
+  bool takeConnectEvent() {
+    if (!connectEvent_) return false;
+    connectEvent_ = false;
+    return true;
   }
 
   // Llamar en cada loop(). Respeta el limite de Ovenbird: como mucho un reporte
@@ -131,6 +147,7 @@ public:
   // ---------- Callbacks de NimBLE (corren en la tarea del stack BLE) ----------
   void onConnect(NimBLEServer*, NimBLEConnInfo&) override {
     connected_ = true;
+    connectEvent_ = true;
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
     connected_ = false;   // advertiseOnDisconnect(true) vuelve a anunciar
@@ -160,12 +177,14 @@ private:
 
   uint8_t uid_[ObBle::UID_LEN] = {0};
   char    name_[8] = "OB-0000";
+  NimBLECharacteristic* fw_       = nullptr;
   NimBLECharacteristic* location_ = nullptr;
   NimBLECharacteristic* status_   = nullptr;
   NimBLECharacteristic* command_  = nullptr;
   NimBLECharacteristic* ack_      = nullptr;
   QueueHandle_t cmdQueue_ = nullptr;
   volatile bool connected_ = false;
+  volatile bool connectEvent_ = false;
   volatile bool locationPending_ = false;
   volatile bool statusPending_ = false;
   bool     started_ = false;
