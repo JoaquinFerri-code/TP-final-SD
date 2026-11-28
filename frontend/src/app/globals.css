@@ -1304,6 +1304,7 @@ pre {
 }
 
 .pet-figure {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1327,6 +1328,20 @@ pre {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Silueta blanca con una sombra suave y oscura, así se despega del oliva y el naranja. */
+.pet-drawing,
+.pet-heart {
+  display: block;
+  filter: drop-shadow(0 1.5px 1.5px rgba(59, 42, 34, 0.35));
+}
+
+/* Corazón en la esquina de abajo a la derecha, la que dejan libre las tres siluetas. */
+.pet-heart {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
 }
 
 .pet-grid .pet-info {
@@ -1361,6 +1376,20 @@ pre {
 /* Al pasar el mouse, el borde en marrón (no cambia el fondo ni el contraste). */
 .button-species:hover:not(:disabled) {
   border-color: var(--species-ink);
+}
+
+/*
+ * "Borrar": relleno frambuesa con texto blanco, como en el diálogo (7,4:1 en claro).
+ * En oscuro --danger es un rosa claro para texto oscuro; acá va un frambuesa más
+ * intenso para que el blanco llegue a 5,9:1. Al pasar el mouse se oscurece.
+ */
+@media (prefers-color-scheme: dark) {
+  .pet-grid .button-danger,
+  .pet-grid .button-danger:hover:not(:disabled) {
+    background: #c2185b;
+    border-color: #c2185b;
+    color: #ffffff;
+  }
 }
 
 /*

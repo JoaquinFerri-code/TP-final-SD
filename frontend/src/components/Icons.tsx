@@ -116,9 +116,10 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   );
 }
 
-/** Marrón del texto (claro) y coral de la marca: fijos, el dibujo va sobre fondo claro. */
+/** Marrón del texto (claro), fijo: el avatar va sobre un círculo claro. */
 const INK = '#3b2a22';
-const CORAL = '#d63d2e';
+/** Coral claro del corazón de las mascotas (más suave que el coral de la marca). */
+const HEART_COLOR = '#ffa0ae';
 
 /**
  * Avatar del saludo de la barra lateral: busto de una persona, plano, el mismo
@@ -168,52 +169,39 @@ export function petKind(species: string | null | undefined): PetKind {
   return value === 'cat' || value === 'dog' ? value : 'other';
 }
 
-const HEART =
-  'M24 12.2c-4-2.8-4.6-5.6-2.7-6.6 1.3-.6 2.3.1 2.7 1 .4-.9 1.4-1.6 2.7-1 1.9 1 1.3 3.8-2.7 6.6z';
-
-const FACE: Record<PetKind, ReactNode> = {
+/**
+ * Siluetas blancas sólidas, sin contorno ni cara: se reconocen solo por la forma.
+ * La sombra suave que las despega del fondo la pone `.pet-drawing` (CSS).
+ */
+const SILHOUETTE: Record<PetKind, ReactNode> = {
+  /** Cabeza ancha con dos orejas bien puntiagudas. */
   cat: (
-    <>
-      <path d="M11 30c0-8 2-12 3-21l7 7c2-.6 4-.6 6 0l7-7c1 9 3 13 3 21 0 7-6 11-13 11s-13-4-13-11z" />
-      <circle fill={INK} stroke="none" cx="19" cy="27.5" r="1.6" />
-      <circle fill={INK} stroke="none" cx="29" cy="27.5" r="1.6" />
-      <path fill="none" d="M22.2 33q1.8 1.6 3.6 0" />
-    </>
+    <path d="M8.5 39C6.5 33 7 26.5 9.5 21.5L8 4l11.5 9.5c3-.9 6-.9 9 0L40 4l-1.5 17.5C41 26.5 41.5 33 39.5 39c-2.8 4.6-8.6 7-15.5 7S11.3 43.6 8.5 39z" />
   ),
+  /** Cabeza redonda, orejas largas caídas a los costados y el hocico abajo. */
   dog: (
     <>
-      <path d="M15.5 19c-6-1-9.2 6-8.4 13 .4 3.2 4.2 3.6 5.6.6L16 25z" />
-      <path d="M32.5 19c6-1 9.2 6 8.4 13-.4 3.2-4.2 3.6-5.6.6L32 25z" />
-      <circle cx="24" cy="28" r="12.5" />
-      <ellipse
-        fill="none"
-        strokeWidth="1.1"
-        cx="24"
-        cy="33"
-        rx="5.2"
-        ry="3.8"
-      />
-      <circle fill={INK} stroke="none" cx="19.4" cy="25.5" r="1.6" />
-      <circle fill={INK} stroke="none" cx="28.6" cy="25.5" r="1.6" />
-      <ellipse fill={INK} stroke="none" cx="24" cy="31.4" rx="1.5" ry="1.1" />
-      <path fill="none" d="M22.6 34.4q1.4 1.1 2.8 0" />
+      <circle cx="24" cy="20" r="13" />
+      <path d="M15 9.5C7.5 8.5 2.5 15 3 26c.3 6.5 3.4 9.6 6.6 8.6 2.6-.8 3.2-4.6 3.6-9.6L15.5 16z" />
+      <path d="M33 9.5c7.5-1 12.5 5.5 12 16.5-.3 6.5-3.4 9.6-6.6 8.6-2.6-.8-3.2-4.6-3.6-9.6L32.5 16z" />
+      <ellipse cx="24" cy="35" rx="9.5" ry="8.5" />
     </>
   ),
+  /** La huella del logo. */
   other: (
     <>
-      <ellipse cx="24" cy="33" rx="7.5" ry="6" />
-      <circle cx="15.2" cy="25" r="3.2" />
-      <circle cx="20.4" cy="19.4" r="3.2" />
-      <circle cx="27.6" cy="19.4" r="3.2" />
-      <circle cx="32.8" cy="25" r="3.2" />
+      <ellipse cx="24" cy="32.5" rx="9.5" ry="7.8" />
+      <circle cx="12.6" cy="22" r="4.3" />
+      <circle cx="19.6" cy="13.8" r="4.3" />
+      <circle cx="28.4" cy="13.8" r="4.3" />
+      <circle cx="35.4" cy="22" r="4.3" />
     </>
   ),
 };
 
 /**
- * Dibujo de la mascota según la especie (gato, perro o, para cualquier otra, la
- * huella del logo): cabeza blanca con contorno marrón y un corazón coral arriba.
- * Decorativo: el nombre está como texto al lado.
+ * Silueta de la mascota según la especie (gato, perro o, para cualquier otra, la
+ * huella del logo), en blanco. Decorativa: el nombre está como texto al lado.
  */
 export function PetDrawing({
   species,
@@ -231,16 +219,26 @@ export function PetDrawing({
       aria-hidden="true"
       focusable="false"
     >
-      <g
-        fill="#ffffff"
-        stroke={INK}
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {FACE[petKind(species)]}
-      </g>
-      <path d={HEART} fill={CORAL} />
+      <g fill="#ffffff">{SILHOUETTE[petKind(species)]}</g>
+    </svg>
+  );
+}
+
+/** Corazón chiquito en coral claro, para una esquina del cuadrado de la mascota. */
+export function PetHeart({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      className="pet-heart"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M12 21c-7.6-5.3-9.6-10.2-7.4-13.3 1.9-2.6 5.6-2.4 7.4.6 1.8-3 5.5-3.2 7.4-.6C21.6 10.8 19.6 15.7 12 21z"
+        fill={HEART_COLOR}
+      />
     </svg>
   );
 }
