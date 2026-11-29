@@ -25,7 +25,7 @@ export interface GpsSettings {
   maxSpeedKmh: number;
 }
 
-/** Valores por defecto de `GPS_MAX_HDOP` y `GPS_MAX_SPEED_KMH` (Plan §3 y docs §5.3). */
+/** Valores por defecto de `GPS_MAX_HDOP` y `GPS_MAX_SPEED_KMH` (ver README, "Variables de entorno", y docs §5.3). */
 export const DEFAULT_GPS_SETTINGS: Readonly<GpsSettings> = Object.freeze({
   maxHdop: 5,
   maxSpeedKmh: 60,

@@ -11,7 +11,7 @@ export type OvenbirdDevice = Device;
 /** Estado de `devices.status`: `online`, `lastSeenAt` y `dps: { [dp]: { value, ts } }`. */
 export type OvenbirdDeviceStatus = DeviceStatus;
 
-/** Un punto del historial de un DP. `value` llega sin validar (ver `docs/` y Plan §2.2). */
+/** Un punto del historial de un DP. `value` llega sin validar (ver `docs/`). */
 export interface HistoryPoint {
   ts: Date;
   value: unknown;
@@ -29,7 +29,7 @@ export interface EmbedTokenResult {
 
 /** Máximo de `limit` que acepta Ovenbird en `devices.list` y `devices.history` (verificado: 1..200). */
 export const OVENBIRD_MAX_LIMIT = 200;
-/** El historial se pide de a un día por solicitud (Plan §2.3). */
+/** El historial se pide de a un día por solicitud (ver `getLocationHistory`). */
 export const HISTORY_CHUNK_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -76,7 +76,7 @@ export class OvenbirdGateway {
   /**
    * Historial completo del DP `location` entre `from` y `to`, ordenado por `ts`.
    * Sin `everyS` (no saltea puntos). Pide de a un día y de a un pedido por vez; si un
-   * pedido vuelve lleno (`limit` puntos), sigue desde el `ts` del último (Plan §2.3).
+   * pedido vuelve lleno (`limit` puntos), sigue desde el `ts` del último.
    */
   async getLocationHistory(
     deviceId: string,
@@ -117,7 +117,7 @@ export class OvenbirdGateway {
    * Pide `[start, end]` y guarda los puntos en `out`, por `ts` (así no se repiten).
    *
    * Cuando corta en `limit`, Ovenbird devuelve los puntos **más viejos** del rango,
-   * en orden, y `from` es inclusivo (verificado el 27/11, Plan §2.3). Por eso, si un
+   * en orden, y `from` es inclusivo (verificado el 27/11). Por eso, si un
    * pedido vuelve lleno, el siguiente empieza en el `ts` del último punto recibido:
    * ese punto vuelve a llegar y se descarta por `ts`. El inicio avanza siempre, así
    * que no puede quedar en un bucle:

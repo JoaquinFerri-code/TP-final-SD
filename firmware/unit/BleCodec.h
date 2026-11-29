@@ -73,13 +73,13 @@ inline bool coordsPlausible(int32_t latE6, int32_t lonE6) {
 
 // Decide el fix que se publica: aca vive el filtro en vivo de la variante.
 // El mapa en vivo lee directo de Ovenbird, asi que lo que no pase este
-// filtro no se dibuja (PAUTAS_FIRMWARE §2).
+// filtro no se dibuja.
 inline uint8_t publishedFix(const CollarFix& c) {
   if (!c.valid) return 0;
   uint8_t fix = loraFixToBle(c.loraFix);
   if (fix == 0) return 0;
   if (c.fixAgeS > FIX_STALE_S) return 0;                 // posicion vieja: no se publica como nueva
-  if (!coordsPlausible(c.latE6, c.lonE6)) return 0;     // doble chequeo barato (GUIA 7.2)
+  if (!coordsPlausible(c.latE6, c.lonE6)) return 0;     // doble chequeo barato
   if (c.hasQuality) {                                    // sin TLV 0x20 NO se filtra: calidad "desconocida"
     if (c.sats < GPS_MIN_SATS) return 0;
     if (c.hdopX100 == HDOP_UNKNOWN || c.hdopX100 > GPS_MAX_HDOP_X100) return 0;
@@ -144,7 +144,7 @@ inline void buildAck(uint16_t cmdId, uint8_t result, uint8_t out[ACK_LEN]) {
   out[2] = result;
 }
 
-// Los codigos estan "invertidos" entre BLE y LoRa (PAUTAS §3.1).
+// Los codigos estan "invertidos" entre BLE y LoRa.
 inline uint8_t opcodeToLora(uint8_t opcode) {
   switch (opcode) {
     case OP_FIND_ME:      return LORA_CMD_FIND_ME;
@@ -153,7 +153,7 @@ inline uint8_t opcodeToLora(uint8_t opcode) {
   }
 }
 
-// Resultado del ACK de LoRa -> resultado BLE (PAUTAS §3.2).
+// Resultado del ACK de LoRa -> resultado BLE (ver README, "Decisiones de diseño").
 // INVALID_PARAM y FAILED no existen en BLE: se usan 2 y 3 (sugerencia de
 // las pautas, decidida por el grupo).
 inline uint8_t loraResultToBle(uint8_t loraResult) {
@@ -177,7 +177,7 @@ inline bool argValid(uint8_t opcode, uint16_t arg) {
 }
 
 // ---------- FW_VERSION ----------
-// TLV 0x01 del collar (major, minor, patch) -> texto UTF-8 "M.m.p" (PAUTAS §1.1).
+// TLV 0x01 del collar (major, minor, patch) -> texto UTF-8 "M.m.p".
 // Peor caso "255.255.255" = 11 caracteres + '\0' (el perfil admite hasta 16).
 constexpr size_t FW_TEXT_LEN = 12;
 

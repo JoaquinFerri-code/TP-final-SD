@@ -176,7 +176,7 @@ int main() {
     const int32_t D1850 = 16637, D50 = 450, D8 = 72;   // metros -> grados x 1e6 (1e-6 grados = 0,111195 m)
     JumpFilter j;
     CHECK(j.accept(LAT, LON, 0), "primer punto => aceptado");
-    CHECK(!j.accept(LAT + D1850, LON, 10000), "1,85 km en 10 s (~185 m/s, caso L3 de la GUIA) => rechazado");
+    CHECK(!j.accept(LAT + D1850, LON, 10000), "1,85 km en 10 s (~185 m/s, salto imposible) => rechazado");
     CHECK(j.accept(LAT + D50, LON, 20000), "50 m en 20 s => aceptado (la referencia no se movio al rechazar)");
     CHECK(j.accept(LAT + D50 + D8, LON, 20000), "8 m con dt 0 => aceptado (tolerancia de 10 m)");
     CHECK(j.accept(LAT + D50 + D1850, LON, 220000), "1,85 km pasados 200 s => aceptado (el filtro se recupera)"); }

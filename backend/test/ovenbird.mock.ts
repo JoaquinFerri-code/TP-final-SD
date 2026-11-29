@@ -54,7 +54,7 @@ export function ovenbirdGatewayProvider(mock: OvenbirdGatewayMock): Provider {
 }
 
 /**
- * Dispositivo con la forma real de `devices.list` (Plan §2.2). Por defecto es
+ * Dispositivo con la forma real de `devices.list`. Por defecto es
  * virtual (`metadata: { virtual: true }`); para uno real, pasar `metadata: {}`.
  */
 export function fakeDevice(
@@ -74,7 +74,7 @@ export function fakeDevice(
   };
 }
 
-/** Valor del DP `location`. `hdop` y `fix` pueden faltar (Plan §2.2). */
+/** Valor del DP `location`. `hdop` y `fix` pueden faltar. */
 export interface FakeLocation {
   lat: number;
   lon: number;

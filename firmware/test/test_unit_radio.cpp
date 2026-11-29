@@ -176,7 +176,7 @@ int main() {
     s.add(-92, 7);
     CHECK(s.has() && s.rssiDbm() == -92 && s.snrDb() == 7, "primer paquete");
     s.add(-100, -5);
-    CHECK(s.rssiDbm() == -100 && s.snrDb() == -5, "LINK_EMA_SHIFT 0: valores del ultimo paquete (PAUTAS 1.3)");
+    CHECK(s.rssiDbm() == -100 && s.snrDb() == -5, "LINK_EMA_SHIFT 0: valores del ultimo paquete");
     s.add(-150, 200);
     CHECK(s.rssiDbm() == -128 && s.snrDb() == 127, "fuera del rango de int8: se satura"); }
 

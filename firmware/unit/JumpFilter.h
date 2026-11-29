@@ -7,11 +7,11 @@
 // JumpFilter.h - Saltos fisicamente imposibles (filtro en vivo de la unidad).
 // Codigo PURO (sin Arduino) -> se prueba en PC.
 //
-// Por que en la unidad (ESTADO_UNIDAD §2.4): la trama puede venir de un
+// Por que en la unidad: la trama puede venir de un
 // collar de otro grupo que no filtra, y el mapa en vivo dibuja lo que publica
 // la unidad. Con nuestro collar es redundante (ya filtra) pero inofensivo.
 //
-// Misma regla que collar/GpsFilter.h (GUIA §3.1, regla 5):
+// Misma regla que collar/GpsFilter.h:
 //   distancia permitida = GPS_MAX_SPEED_MPS x dt + GPS_JUMP_SLACK_M
 // con dt medido desde el ultimo punto ACEPTADO: mientras se rechazan puntos
 // la distancia permitida crece, asi un solo outlier no bloquea el filtro.

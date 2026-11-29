@@ -7,7 +7,7 @@
 // Codigo PURO (sin Arduino ni radio) -> se prueba en PC.
 //   SeqDedupe     descarta telemetrias repetidas (spec Parte I §4.3)
 //   LinkMonitor   criterio comun de collar_online (spec Parte I §4.5)
-//   LinkSignal    RSSI/SNR que se publican en STATUS (PAUTAS §1.3)
+//   LinkSignal    RSSI/SNR que se publican en STATUS
 // Todo de tamano fijo.
 // =====================================================================
 

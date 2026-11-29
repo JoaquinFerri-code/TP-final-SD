@@ -13,7 +13,7 @@ import {
 import { trimString } from '../common/transforms';
 import { DEVICE_ID_MAX, DEVICE_ID_PATTERN } from './devices.dto';
 
-/** Máximo de dispositivos por token que acepta Ovenbird (Plan §2.1). */
+/** Máximo de dispositivos por token que acepta Ovenbird (`ob.embed.createToken`). */
 export const EMBED_MAX_DEVICES = 50;
 export const EMBED_TTL_MIN_S = 1;
 export const EMBED_TTL_MAX_S = 3600;

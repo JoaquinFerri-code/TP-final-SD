@@ -14,7 +14,7 @@ import { PetsService, toPetDto } from '../pets/pets.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DeviceDto, PairingCodeDto } from './devices.dto';
 
-/** Vigencia de un código de emparejamiento en Ovenbird (Plan §2.1). */
+/** Vigencia de un código de emparejamiento en Ovenbird: 10 minutos, de un solo uso. */
 export const PAIRING_CODE_VALIDITY_MS = 10 * 60 * 1000;
 
 export function deviceAlreadyLinked(): AppProblem {

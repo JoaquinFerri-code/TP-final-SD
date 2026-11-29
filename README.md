@@ -23,7 +23,7 @@ Y en el frontend: el **indicador de precisión** debajo del mapa en vivo (verde,
 
 **Convivencia con otros grupos.** El backend anuncia la variante en `GET /api/v1/capabilities` (`"variants": ["gps-quality"]`). El frontend muestra las pantallas de la variante solo si el backend la anuncia: con el backend de otro grupo funciona en modo base y no llama a ninguna ruta `/gps-*`. Del lado del collar, uno de otro grupo que no mande el TLV `0x20` aparece con precisión "desconocida", sin que se descarten sus lecturas.
 
-El detalle de las rutas está en [`docs/API_Calidad_GPS.md`](docs/API_Calidad_GPS.md) y las decisiones, en [Decisiones de diseño](#decisiones-de-diseño).
+El detalle de las rutas está en [`docs/API_Calidad_GPS.md`](docs/API_Calidad_GPS.md) y las decisiones, en [Decisiones de diseño](#decisiones-de-diseño). El acuerdo común entre los 8 grupos (trama collar ↔ unidad y API backend ↔ frontend) está en [`docs/ESPECIFICACION_INTEROPERABILIDAD_COMPLETA.md`](docs/ESPECIFICACION_INTEROPERABILIDAD_COMPLETA.md).
 
 ## Arquitectura
 
@@ -60,13 +60,13 @@ flowchart LR
 
 | Componente | Quién lo hace | Responsabilidad |
 |---|---|---|
-| Collar (Arduino Nano + GPS + LoRa) | Grupo 2 · subgrupo firmware | Lee el GPS, filtra en origen, manda telemetría por LoRa con la calidad (TLV `0x20`) y atiende comandos (hacer sonar, cambiar el intervalo). |
-| Unidad (ESP32 + LoRa + BLE) | Grupo 2 · subgrupo firmware | Valida las tramas del collar, aplica el filtro principal de la variante, sabe si el collar está en línea y expone el perfil BLE común para la app. |
+| Collar (Arduino Nano + GPS + LoRa) | Grupo 2 | Lee el GPS, filtra en origen, manda telemetría por LoRa con la calidad (TLV `0x20`) y atiende comandos (hacer sonar, cambiar el intervalo). |
+| Unidad (ESP32 + LoRa + BLE) | Grupo 2 | Valida las tramas del collar, aplica el filtro principal de la variante, sabe si el collar está en línea y expone el perfil BLE común para la app. |
 | App Ovenbird Smart | Cátedra (Ovenbird) | Empareja la unidad con un código y lleva sus datos a la nube por HTTPS. |
 | Ovenbird Cloud | Cátedra (Ovenbird) | Guarda dispositivos, estado e historial de cada punto de datos; emite códigos de emparejamiento y tokens del mapa. |
-| Backend (NestJS) | Grupo 2 · subgrupo backend y frontend | API REST del contrato común: usuarios, mascotas, vínculo con el collar, token del mapa y las rutas de calidad de GPS. Es el único que conoce el `clientSecret` de Ovenbird. |
-| Base de datos (PostgreSQL) | Grupo 2 · subgrupo backend y frontend | Usuarios, mascotas, vínculo mascota ↔ collar, códigos de emparejamiento y umbrales por mascota. Las lecturas del GPS no se guardan: se leen del historial de Ovenbird. |
-| Frontend (Next.js) | Grupo 2 · subgrupo backend y frontend | Pantallas de la app: sesión, mascotas, emparejar y vincular el collar, mapa en vivo, indicador de precisión, recorrido y umbrales. |
+| Backend (NestJS) | Grupo 2 | API REST del contrato común: usuarios, mascotas, vínculo con el collar, token del mapa y las rutas de calidad de GPS. Es el único que conoce el `clientSecret` de Ovenbird. |
+| Base de datos (PostgreSQL) | Grupo 2 | Usuarios, mascotas, vínculo mascota ↔ collar, códigos de emparejamiento y umbrales por mascota. Las lecturas del GPS no se guardan: se leen del historial de Ovenbird. |
+| Frontend (Next.js) | Grupo 2 | Pantallas de la app: sesión, mascotas, emparejar y vincular el collar, mapa en vivo, indicador de precisión, recorrido y umbrales. |
 
 **Flujo principal.** El collar manda su posición por LoRa a la unidad; la unidad la filtra y la pasa por BLE a la app, que la sube a Ovenbird. El backend nunca recibe tramas: cuando el frontend pide la calidad o el recorrido de una mascota, el backend busca el collar vinculado en su base, le pide a Ovenbird el estado o el historial con `@ovenbird/node`, clasifica las lecturas y responde por `/api/v1`. En la simulación, la unidad de Wokwi salta la app y sube directo a Ovenbird por Wi-Fi, porque Wokwi no simula Bluetooth; del backend para adelante todo es igual.
 
@@ -215,12 +215,7 @@ Las pruebas no necesitan el backend ni Ovenbird: reemplazan `fetch` o usan los d
 
 ### Firmware
 
-El firmware está en [`firmware/`](firmware/): el collar (Arduino Nano) en `collar/`, la unidad (ESP32) en `unit/`, la trama común en `common/Protocol.h`, las pruebas en la PC en `test/` y dos herramientas en `tools/` (el puente serie entre simulaciones y un decodificador de tramas). Esta sección es un resumen; el paso a paso completo está en:
-
-- [`firmware/unit/PRUEBAS_UNIDAD.md`](firmware/unit/PRUEBAS_UNIDAD.md): requisitos, pruebas en la PC, Wokwi, placa con nRF Connect, cableado LoRa y app.
-- [`firmware/CONEXION_SIMULACIONES.md`](firmware/CONEXION_SIMULACIONES.md): conectar el collar y la unidad de Wokwi con el puente serie.
-- [`firmware/unit/OVENBIRD_SIM_WOKWI.md`](firmware/unit/OVENBIRD_SIM_WOKWI.md): la unidad de Wokwi subiendo a Ovenbird por Wi-Fi.
-- [`firmware/OVENBIRD_WIFI_Y_BACKEND.md`](firmware/OVENBIRD_WIFI_Y_BACKEND.md): cómo se relaciona ese modo con el backend.
+El firmware está en [`firmware/`](firmware/): el collar (Arduino Nano) en `collar/`, la unidad (ESP32) en `unit/`, la trama común en `common/Protocol.h`, las pruebas en la PC en `test/` y dos herramientas en `tools/` (`serial_bridge.py`, el puente serie entre simulaciones, y `frames.py`, que decodifica tramas). La configuración de cada placa está en su `Config.h` (pines, `DEV_ID`, umbrales del filtro, tiempos) y las bibliotecas, en su `libraries.txt`.
 
 **Proyectos de Wokwi:** **ENLACE A WOKWI: completar** (collar y unidad, sin claves ni identificadores reales).
 
@@ -247,7 +242,33 @@ py -m pip install pyserial                      # o: python3 -m pip install pyse
 
 En PowerShell, la variable se pone antes: `$env:UNIT_TARGET = "wokwi-ovenbird"; bash build.sh`.
 
-**Pruebas en la PC (sin placa ni Wokwi):** `cd firmware/test && make test-unit && make test` (necesita `g++`; los comandos sin `make` están en `PRUEBAS_UNIDAD.md` §1). Cubren la trama LoRa, el perfil BLE, los filtros de GPS y la cola de comandos, y tienen que terminar con `0 fallas`.
+**Pruebas en la PC (sin placa ni Wokwi):** necesitan `g++` (y `git` para `make test`, que descarga TinyGPSPlus v1.0.3, la misma versión que trae Wokwi).
+
+```bash
+cd firmware/test
+make test-unit      # unidad: perfil BLE y trama LoRa
+make test           # collar (Protocol.h es común: correrlo también si se toca)
+```
+
+Sin `make`, las de la unidad son:
+
+```bash
+g++ -std=c++11 -Wall -Wextra -I../unit -I../common test_unit_ble.cpp   -o test_unit_ble   && ./test_unit_ble
+g++ -std=c++11 -Wall -Wextra -I../unit -I../common test_unit_radio.cpp -o test_unit_radio && ./test_unit_radio
+```
+
+Cubren los vectores oficiales del perfil BLE v1 y de la trama LoRa, la validación de tramas y TLVs, los duplicados, `collar_online`, RSSI y SNR, la cola de comandos, el filtro de saltos y la versión de firmware. Tienen que terminar con `0 fallas`.
+
+#### Unidad sola en Wokwi (tramas a mano)
+
+1. `cd firmware/unit && ./build.sh` y, en VS Code con la carpeta `firmware/unit` abierta, `F1` → **Wokwi: Start Simulator**.
+2. Al arrancar suena el bip y el Monitor Serie muestra `# unidad G2 - radio ok`, la trama `AA 55 01 02 0C 02 01 .. 03 00 .. ..` (`REQUEST_TELEMETRY`) cuatro veces y `# cmd N codigo 0x03 sin respuesta del collar`. Las líneas que empiezan con `#` son diagnóstico; las demás, tramas que manda la unidad.
+3. Pegar en el Monitor Serie una telemetría de `firmware/test/salida_esperada_collar.txt` (salida real del collar) y apretar Enter → `# telemetria seq X fix publicado Y bat Z` y `# collar online`. `fix publicado` es el fix que la unidad publica después de su filtro (0 = no se publica posición, 2 = 2D, 3 = 3D).
+4. **Duplicada:** pegar otra vez la misma línea → `# telemetria duplicada seq X`. Usar una línea a partir de la 8 del archivo: las tres primeras telemetrías traen REINICIO = 1, que según el acuerdo común limpia el historial de `SEQ`, así que esas se aceptan aunque se repitan.
+5. **Corrupta:** con un byte cambiado, la trama no aparece: el re-sincronizador del radio simulado descarta en silencio las tramas con CRC, SYNC o largo inválidos. Con otro `DEV_ID` también se descarta en silencio (en clase hay muchos collares en la misma frecuencia). Los demás fallos se informan con `# telemetria descartada (motivo N)`, donde N es el `RxStatus` de `common/Protocol.h`.
+6. **Enlace caído:** sin tramas durante 60 s → `# collar offline`.
+
+Los vectores de la especificación común usan `DEV_ID 0x0401`: para probarlos tal cual, cambiar por un rato `LINKED_COLLAR_DEV_ID` en `unit/Config.h`.
 
 #### Collar y unidad en Wokwi
 
@@ -259,7 +280,18 @@ En PowerShell, la variable se pone antes: `$env:UNIT_TARGET = "wokwi-ovenbird"; 
    ```
 4. En la terminal del puente aparecen las tramas decodificadas: la unidad pide telemetría, el collar responde con un ACK y después llegan las telemetrías periódicas de la ruta GPS simulada, con lecturas aceptadas y rechazadas. Si solo hay tráfico del collar, reiniciar la simulación de la unidad. Con `--interactive` se le pueden mandar comandos al collar (`find_me 10`, `set_interval 15`).
 
-Los monitores serie de Wokwi muestran caracteres raros en este modo: es normal, porque transportan bytes binarios.
+Los monitores serie de Wokwi muestran caracteres raros en este modo: es normal, porque transportan bytes binarios. No abrir otro cliente serie en esos puertos mientras el puente está conectado.
+
+Con `--capture trafico.txt` el puente guarda las tramas en hexadecimal; `py firmware/tools/frames.py decode trafico.txt` las decodifica y tiene que terminar con `0 invalidas`. Los comandos de `--interactive` se inyectan directo en el collar: prueban su receptor, el buzzer y el LED, el intervalo y el ACK, pero no la cola de comandos de la unidad ni el BLE.
+
+Problemas frecuentes:
+
+| Síntoma | Qué hacer |
+|---|---|
+| `No se pudo abrir ...:4000` o `:4001` | La simulación de ese lado no está corriendo, su `wokwi.toml` no tiene el puerto, u otra aplicación lo usa. |
+| `No module named serial` | `py -m pip install pyserial`. |
+| Solo hay tráfico `collar -> unidad` | Reiniciar la simulación de la unidad con el puente activo: pide telemetría al arrancar, y si arrancó antes que el puente ya agotó sus reintentos. |
+| `write_timeout is currently not supported` | Usar la versión de `serial_bridge.py` del repositorio. |
 
 #### Unidad de Wokwi conectada a Ovenbird (prueba de punta a punta)
 
@@ -269,12 +301,32 @@ Wokwi no simula Bluetooth, así que la unidad no puede hablar con la app. Con `U
    ```json
    { "code": "<código del frontend>", "productId": "ob.lora.unit", "uid": "<uid nuevo>", "name": "Unidad G2 Wokwi" }
    ```
-   La respuesta trae el `bridgeToken` del dispositivo. El `uid` tiene que ser nuevo porque un dispositivo que ya existe en Ovenbird conserva su fecha de creación y no aparece como disponible con un código nuevo (ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-e-interoperabilidad)).
+   La respuesta trae el `bridgeToken` del dispositivo. El `uid` tiene que ser nuevo porque un dispositivo que ya existe en Ovenbird conserva su fecha de creación y no aparece como disponible con un código nuevo (ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-e-interoperabilidad)). El pedido no lleva autenticación: el código es la credencial. Desde PowerShell, sin mostrar el token en pantalla:
+   ```powershell
+   $code = Read-Host "Codigo de emparejamiento"
+   $body = @{ code = $code.Trim(); productId = "ob.lora.unit"; uid = "<uid nuevo>"; name = "Unidad G2 Wokwi" } | ConvertTo-Json
+   $r = Invoke-RestMethod -Method Post -Uri "https://iotplatform.ovenbirdconsulting.com.ar/v1/app/pair" -ContentType "application/json" -Body $body
+   "deviceId: $($r.deviceId) · apiBaseUrl: $($r.apiBaseUrl)"
+   Set-Clipboard $r.bridgeToken      # queda en el portapapeles, listo para el paso 2
+   ```
+   Ojo: el `bridgeToken` es largo; el código del frontend (`XXX-XXX`) no sirve como token y da `HTTP 401`.
 2. **Configurar el token sin subirlo.** Copiar `firmware/unit/OvenbirdSim.local.h.example` a `firmware/unit/OvenbirdSim.local.h` y poner el `bridgeToken` en `OB_SIM_BRIDGE_TOKEN` (el resto ya viene para Wokwi). Git ignora ese archivo: el token no va en ningún archivo versionado, ni en el proyecto público de Wokwi, ni en capturas. Como el gateway público de Wokwi puede ver el tráfico, usar el token de un dispositivo de prueba.
-3. **Compilar y correr.** La unidad con `UNIT_TARGET=wokwi-ovenbird ./build.sh` y el collar con `COLLAR_RADIOSIM_HEX=0 ./build.sh`; arrancar las dos simulaciones y el puente como en la sección anterior. El OLED de la unidad muestra el estado en la línea `Cloud:` (`WiFi...`, `hora UTC...`, `subiendo...`) hasta llegar a `Ovenbird OK`. Si muestra `sin token` o `HTTP <código>`, la tabla de diagnóstico está en `OVENBIRD_SIM_WOKWI.md`.
+3. **Compilar y correr.** La unidad con `UNIT_TARGET=wokwi-ovenbird ./build.sh` y el collar con `COLLAR_RADIOSIM_HEX=0 ./build.sh`; arrancar las dos simulaciones y el puente como en la sección anterior. El OLED de la unidad muestra el estado en la línea `Cloud:` (`WiFi...`, `hora UTC...`, `subiendo...`) hasta llegar a `Ovenbird OK`. En este modo el puerto serie es el enlace con el collar, así que el diagnóstico está solo en el OLED:
+
+   | `Cloud:` | Qué significa |
+   |---|---|
+   | `sin token` | `OB_SIM_BRIDGE_TOKEN` está vacío o con el texto de ejemplo: completarlo y recompilar. |
+   | `WiFi...` / `WiFi error` | Sin red: revisar el SSID (`Wokwi-GUEST`), la clave vacía y el canal 6. |
+   | `hora UTC...` | Esperando la hora por NTP (o del encabezado `Date` de Ovenbird). Sin hora válida no se manda nada. |
+   | `hora lista` | Reloj sincronizado; espera la próxima telemetría del collar. |
+   | `subiendo...` | Envío HTTPS en curso. |
+   | `HTTP <código>` | `401`: el token no es válido (ver el paso 1). Otros `4xx`: URL, permisos o cuerpo. `5xx`: problema de Ovenbird. Negativo: error de conexión (`-100`, no se pudo iniciar HTTPS). |
+   | `Ovenbird OK` | El último envío devolvió `2xx`. |
 4. **Vincular y mirar.** En la pantalla "Collar", el dispositivo aparece en "Collares disponibles"; se vincula a la mascota y se ven la posición en vivo en el mapa, el indicador de precisión y el recorrido filtrado.
 
-La unidad solo sube `location` cuando aceptó el fix; una lectura que rechaza no llega a Ovenbird, así que el backend no puede contarla entre sus descartados.
+**Qué hace cada parte en este modo.** La unidad manda en cada reporte una secuencia propia, la hora UTC (la del reporte menos `FIX_AGE`) y los puntos de datos `battery_pct`, `link_rssi_dbm`, `link_snr_db`, `collar_online` y `fw_version`, más `location` (`lat`, `lon`, `fix`, `hdop`) solo si aceptó el fix. El backend no cambia: no recibe tramas ni conoce el `bridgeToken`; lee de Ovenbird con `@ovenbird/node`, como con la app. El catálogo de `location` es cerrado, así que los satélites, la altitud y el motivo de rechazo no se suben, y una lectura que la unidad rechaza no llega a Ovenbird: el backend no puede contarla entre sus descartados.
+
+**Limitación.** La conexión HTTPS de este modo no valida el certificado del servidor (`setInsecure`). Es aceptable solo como ayuda de simulación: no es el camino del producto y no hay que copiarlo a la placa.
 
 #### En la placa
 
@@ -286,7 +338,37 @@ arduino-cli upload  -p COMy --fqbn esp32:esp32:esp32 --input-dir build
 arduino-cli monitor -p COMy -c baudrate=115200
 ```
 
-Para probarla: con **nRF Connect** en el celular se busca `OB-XXXX`, se leen sus características fijas (`ob.lora.unit`, la MAC como `uid`, versión de protocolo y de firmware), se reciben las notificaciones de estado y se escriben comandos (tabla en `PRUEBAS_UNIDAD.md` §5). Con el collar real se agregan los módulos LoRa Ra-01 a 3,3 V con antena (cableado en §6). Por último, el primer emparejamiento con la app Ovenbird Smart tiene que hacerse con un código de **nuestro frontend**, dentro de sus 10 minutos (§7). **Este camino no se probó**: no tuvimos una placa ESP32.
+El collar se carga igual, con `--fqbn arduino:avr:nano` (un Nano clon con bootloader viejo usa `arduino:avr:nano:cpu=atmega328old`). Por el monitor serie de la unidad tiene que salir `# unidad G2 - radio ok` (o `ERROR (se reintenta)` sin módulo LoRa) y `# BLE anunciando`. **Este camino no se probó**: no tuvimos una placa ESP32.
+
+**Con nRF Connect (sin collar).** En el celular se escanea: aparece `OB-XXXX`. En el servicio `6f76656e-6269-7264-0001-000000000000` se leen PRODUCT_ID (`ob.lora.unit`), DEVICE_UID (la MAC, 6 bytes), PROTO_VERSION (`01`) y FW_VERSION (`1.0.0` hasta que el collar mande la suya). STATUS notifica con su `seq` (bytes 4 y 5) creciendo. Para los comandos se activan las notificaciones de COMMAND_ACK (`…-0021-…`) y se escribe en COMMAND (`…-0020-…`): `cmd_id` (2 bytes), `opcode` (1) y `arg` (2), en little-endian.
+
+| Escribir | Qué prueba | ACK esperado |
+|---|---|---|
+| `07 00 01 0A 00` | FIND_ME 10 s sin collar | A los ~4 s, `07 00 03` (sin respuesta del collar) |
+| `07 00 01 0A 00` otra vez | Mismo `cmd_id` | `07 00 03` enseguida, sin volver a mandarlo por LoRa |
+| `08 00 09 00 00` | Opcode desconocido | `08 00 02` (no soportado) |
+| `09 00 02 02 00` | SET_INTERVAL 2 s (el mínimo es 5) | `09 00 02` |
+| `0A 00 01 0A` | Solo 4 bytes | Nada (se ignora) |
+
+Al desconectarse, la unidad vuelve a anunciarse sola.
+
+**Con el collar real por LoRa.** Los dos módulos Ra-01 van a **3,3 V** y con la **antena puesta antes de transmitir**:
+
+| Ra-01 | Unidad (D1 R32, GPIO) | Collar (Nano) |
+|---|---|---|
+| SCK | 18 | D13 |
+| MISO | 19 | D12 |
+| MOSI | 23 | D11 |
+| NSS | 5 | D10 |
+| RST | 14 | D9 |
+| DIO0 | 26 | D2 |
+| VCC / GND | 3V3 / GND | 3,3 V / GND |
+
+En el Nano las señales son de 5 V: hace falta un adaptador de nivel, y su salida de 3,3 V suele no alcanzar para transmitir (conviene un regulador aparte). En la D1 R32 hay que guiarse por los números de GPIO, no por las etiquetas tipo Uno.
+
+Qué tiene que pasar: al arrancar, `# cmd N codigo 0x03 envio 1/4` y su `# ACK ... resultado 0`; después, una telemetría por intervalo y `# collar online`. Con nRF Connect: `01 00 01 05 00` (FIND_ME 5 s) hace sonar el collar y notifica `01 00 00`; `02 00 02 0F 00` pasa el intervalo a 15 s; con el collar apagado, un comando sale 4 veces, termina en `03` y a los 60 s aparece `# collar offline`. Si no llega ninguna telemetría, revisar el cableado, la antena y que el collar se haya compilado con `COLLAR_RADIO=lora`. Si llega la telemetría pero no los ACK, reenviar el comando: el collar escucha en modo *single* y puede perder alguno.
+
+**Con la app Ovenbird Smart.** El **primer emparejamiento** de la unidad real tiene que hacerse con un código de **nuestro frontend**, dentro de sus 10 minutos: si se usa otro código, Ovenbird la registra con esa fecha y ningún usuario la va a ver como disponible (ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-e-interoperabilidad)). En la app se ingresa el código y se elige `OB-XXXX`; la app lee PRODUCT_ID y DEVICE_UID y activa la unidad (la unidad no recibe ningún token). Después, desde la app, hacer sonar el collar y cambiar el intervalo: los ACK tienen que llegar a la app.
 
 ## Variables de entorno
 
@@ -328,7 +410,7 @@ Estas variables llegan al navegador, así que **ninguna es secreta**. Nunca pone
 
 ## Decisiones de diseño
 
-El registro completo, con fechas, está en la sección "Decisiones tomadas" de [`PLAN.md`](PLAN.md). Estas son las principales del backend.
+Estas son las principales del backend.
 
 - **NestJS 10 y Prisma 6, no las últimas versiones.** `@ovenbird/node` declara compatibilidad solo con `@nestjs/common` 10, y NestJS 12 y Prisma 7 pasan a ESM y cambian las pruebas. Con estas versiones el proyecto sigue en CommonJS + Jest.
 - **Un módulo por dominio y lo común en un solo lugar.** Los módulos son `auth`, `users`, `pets`, `devices`, `ovenbird`, `gps-quality`, `capabilities` y `prisma`. En `common/` están los errores (`AppProblem` y el filtro RFC 9457), la paginación y las validaciones reutilizables. La verificación de dueño de una mascota es una sola función: `findOwnedPetOrThrow`.
@@ -364,9 +446,23 @@ Y estas, del frontend:
 - **Umbrales dentro del recorrido.** El formulario de umbrales está en la pantalla "Recorrido" porque es donde se ve su efecto: al guardar se vuelve a pedir el mismo rango (las mismas fechas, no "la última hora" de ese momento), así la comparación es justa. Los números se escriben con coma o punto y se validan con los rangos del backend antes de enviar.
 - **`useDeviceStatus` una sola vez por collar.** Cada llamada abre su propia conexión en vivo con Ovenbird. La ficha de estado y el indicador de precisión usan la misma.
 
+Y estas, del firmware:
+
+- **Trama común y validación estricta.** Collar y unidad comparten `common/Protocol.h`: trama `AA 55` en big-endian con CRC-16/CCITT-FALSE. Toda trama recibida pasa los 7 pasos del acuerdo en orden (SYNC, VER, LEN, CRC, TYPE, `DEV_ID`, cuerpo); los TLV desconocidos o con otro largo se saltean sin error, así un collar de otro grupo funciona aunque no mande nuestros TLV (`0x20` común y `0x21` propio).
+- **`DEV_ID` de configuración.** El collar vinculado es una constante de `unit/Config.h` (`0x0201`, Grupo 2, collar 1, valor de prueba), no se aprende de la primera trama: con varios collares en el aire, la unidad podría quedarse con uno ajeno. Las tramas de otro `DEV_ID` se descartan en silencio.
+- **Duplicados por `SEQ`.** Se recuerdan los últimos 4 `SEQ` válidos; una telemetría con REINICIO = 1 limpia ese historial, como dice el acuerdo común (el collar vuelve a 0 al reiniciarse).
+- **`collar_online` con el criterio común.** En línea al recibir una trama válida; fuera de línea tras `max(2 × intervalo + 30 s, 60 s)` sin tramas. El intervalo se conoce solo cuando el collar confirma un SET_INTERVAL y se olvida si se reinicia; sin intervalo, 60 s (360 s si el collar avisa modo ahorro).
+- **RSSI y SNR del último paquete**, sin suavizar (`LINK_EMA_SHIFT = 0` en `Config.h`; con N > 0 pasa a ser una media móvil).
+- **Filtro de la variante en la unidad.** Publica fix 0 (sin posición) si el collar no tiene fix, la posición tiene más de 30 s, está fuera de rango, hay menos de 4 satélites, el HDOP pasa de 5, el collar informa un motivo de rechazo en su TLV `0x21` o el salto es imposible (más de 15 m/s, con 10 m de tolerancia). Son los mismos umbrales que el collar y que `GPS_MAX_HDOP` del backend.
+- **Comandos de la app al collar.** La unidad traduce el COMMAND BLE a un comando LoRa con su propio `CMD_ID`, manda uno a la vez y lo reintenta hasta 4 veces, uno por segundo. Un `cmd_id` repetido devuelve el resultado anterior sin volver a transmitir. El ACK LoRa se traduce al BLE: OK → 0, UNSUPPORTED → 2 y, como BLE no tiene códigos para ellos, INVALID_PARAM → 2 y FAILED → 3. Sin respuesta, 3. Cola llena, 1. Los argumentos fuera de rango se rechazan en la unidad, sin gastar aire.
+- **`REQUEST_TELEMETRY` propio.** La unidad pide una telemetría al arrancar y cada vez que se conecta la app, como mucho una cada 10 s.
+- **Sin hora inventada.** `LOCATION.ts` va en 0 ("desconocida"): la unidad no tiene reloj y el TLV `0x22` (hora del fix) no está definido en el acuerdo. El backend usa entonces la hora de registro de Ovenbird.
+- **Hardware aislado.** El radio está detrás de `Radio.h` (`RadioLoRa` para el SX1278, `RadioSim` por el puerto serie) y el BLE, en `BleLink.h`, el único archivo que conoce NimBLE. Lo demás (trama, perfil BLE, filtros, cola de comandos, estado del enlace) es código puro que se prueba en la PC. `build.sh` elige el destino (`wokwi`, `wokwi-ovenbird`, `placa`) sin editar `Config.h`.
+- **`wokwi-ovenbird` como sustituto de la app.** Wokwi no simula Bluetooth, así que en la simulación la unidad sube a Ovenbird por Wi-Fi lo mismo que subiría la app. La subida corre en una tarea aparte para no frenar la recepción del collar.
+
 ## Justificación de los requisitos no funcionales
 
-Cubre el backend, el frontend y la variante de calidad de GPS (clasificador, rutas `/gps-quality`, `/gps-track` y `/gps-settings`, y sus pantallas). Todo está probado con Ovenbird simulado y datos de prueba, y de punta a punta con nuestro firmware simulado en Wokwi (ver [Pruebas de punta a punta e interoperabilidad](#pruebas-de-punta-a-punta-e-interoperabilidad)). Los requisitos propios del firmware están en la documentación de [`firmware/`](firmware/).
+Cubre el backend, el frontend y la variante de calidad de GPS (clasificador, rutas `/gps-quality`, `/gps-track` y `/gps-settings`, y sus pantallas). Todo está probado con Ovenbird simulado y datos de prueba, y de punta a punta con nuestro firmware simulado en Wokwi (ver [Pruebas de punta a punta e interoperabilidad](#pruebas-de-punta-a-punta-e-interoperabilidad)). Los del firmware están al final, en [Firmware](#firmware-1).
 
 - **Interoperabilidad.** El backend respeta el contrato común de los 8 grupos, así cualquier frontend puede usarlo cambiando solo la URL: prefijo `/api/v1`, JSON en inglés y `camelCase`, IDs como texto, fechas ISO 8601 en UTC, paginación `{ data, meta }` y `GET /capabilities`. Swagger documenta cada ruta, con sus códigos de error. Del otro lado, el frontend toma la URL del backend de una sola variable (`NEXT_PUBLIC_API_URL`). Si otro backend no devuelve RFC 9457, el frontend igual muestra un error legible. Si no tiene `/capabilities` o no anuncia `gps-quality`, el frontend oculta las pantallas de la variante, no llama a sus rutas y sigue funcionando (hay pruebas de ese caso). Si un backend que sí la anuncia devuelve valores raros (un nivel desconocido, fechas inválidas), el frontend los toma como "sin dato" en vez de romperse.
 - **Usabilidad en celular y escritorio.** El diseño base arranca por el celular y se amplía en pantallas grandes. Los botones miden al menos 44 px de alto. Hay modo oscuro automático. Las animaciones (el perro y el pin del login, y la silueta de las tarjetas de "Mis mascotas" al pasar el mouse) se apagan si el sistema pide reducir el movimiento (`prefers-reduced-motion`). Los colores pasan WCAG AA en los dos modos, el foco del teclado se ve siempre (un contorno grueso del color del texto) y ningún estado se indica solo con color: el nivel de precisión, la conexión, los avisos, los errores y las confirmaciones llevan además texto y un punto, un borde o un símbolo. La carga y los errores se muestran con dos componentes reutilizables (`Loading` y `ErrorMessage`), así todas las pantallas los muestran igual. Los formularios validan en el navegador antes de enviar, muestran los errores debajo de cada campo (también los `errors[]` que devuelve el backend) y marcan los campos con `aria-invalid` para los lectores de pantalla. Las acciones que no se pueden deshacer, o que cortan algo en uso (borrar una mascota, desvincular un collar), piden confirmación en un diálogo propio, usable con teclado (`Escape` cancela y el foco vuelve al botón), en lugar de `window.confirm`.
@@ -381,9 +477,25 @@ Cubre el backend, el frontend y la variante de calidad de GPS (clasificador, rut
 - **Robustez ante concurrencia y fallas.** El vínculo collar ↔ mascota está protegido por un índice único, así dos pedidos simultáneos no pueden dejar un collar en dos mascotas. Repetir un vínculo existente no cambia nada (idempotente). El SDK reintenta los errores de red, los `5xx` y los `429`. Si Ovenbird no responde, la API devuelve `502` en vez de colgarse o filtrar el error.
 - **Pruebas automáticas.** Cada paso del backend trae pruebas Jest de su servicio y de sus rutas HTTP. El SDK de Ovenbird está **simulado** y la base se reemplaza por tablas en memoria, así las pruebas corren sin red ni Docker. Además, cada paso se probó a mano contra PostgreSQL y, cuando correspondía, contra el dispositivo virtual de Ovenbird.
 
+### Firmware
+
+- **Recuperación.** Collar y unidad tienen watchdog: si el programa se cuelga, la placa se reinicia sola. Si el radio no arranca, la unidad lo reintenta cada 5 s sin dejar de funcionar. Cuando el celular se desconecta, la unidad vuelve a anunciarse por BLE sola. En `wokwi-ovenbird`, la tarea de red reconecta el Wi-Fi y reintenta el envío con el dato más nuevo.
+- **Estado seguro.** FIND_ME se apaga solo al vencer su tiempo, aunque no llegue ninguna orden más. Sin una posición confiable la unidad publica fix 0, y sin hora real manda `ts = 0`: nunca publica una posición o una hora inventada.
+- **Estabilidad y recursos acotados.** Buffers, colas e historiales son de tamaño fijo (trama de 64 bytes como máximo, 4 `SEQ`, 4 comandos de la app + 1 propio); no se usa memoria dinámica en la recepción.
+- **Integridad.** CRC-16 y validación en 7 pasos de cada trama, descarte de duplicados por `SEQ` y filtro de posiciones imprecisas o con saltos imposibles. Una trama mal formada se descarta sin dejar datos a medias.
+- **Trazabilidad.** Cada telemetría lleva el `SEQ` del collar (con REINICIO al reiniciarse), cada comando un `CMD_ID`, y la unidad numera sus propios reportes en `STATUS.seq`.
+- **Tolerancia a fallas de enlace.** `collar_online` con el criterio común, comandos con hasta 4 envíos y un ACK "sin respuesta del collar" (3) cuando se agotan, así la app siempre recibe una respuesta. La pérdida se ve en la app y en el frontend (collar sin señal, hace cuánto llegó la última posición).
+- **Entradas no confiables.** Lo que llega por LoRa y lo que escribe la app por BLE se valida por largo y rango antes de usarse; el callback de BLE solo encola, nunca ejecuta.
+- **Secretos e identidad.** No hay claves en el código ni en los proyectos de Wokwi: el `DEV_ID` es un valor de prueba y el `bridgeToken` de la simulación va en `OvenbirdSim.local.h`, que Git ignora. En la placa, la identidad de la unidad es su MAC Bluetooth, que se lee del chip, y el token queda en la app.
+- **Independencia.** Radio, BLE y red están detrás de `Radio.h`, `BleLink.h` y `OvenbirdSim.h`; el resto es código puro, por eso se prueba en la PC y corre igual en Wokwi y en la placa.
+- **Configurabilidad.** Pines, `DEV_ID`, umbrales y tiempos viven en cada `Config.h`; el destino se elige con `build.sh` sin tocar el código.
+- **Verificabilidad.** Pruebas en la PC con los vectores oficiales del perfil BLE y de la trama, y la simulación de punta a punta collar → unidad → Ovenbird en Wokwi.
+- **Eficiencia del canal.** Un solo comando en el aire a la vez y `REQUEST_TELEMETRY` como mucho uno cada 10 s.
+- **Diagnóstico.** La unidad escribe líneas `#` por el puerto serie (tramas descartadas, duplicadas, comandos, enlace) sin coordenadas, MAC ni tokens; en el modo binario, el estado se ve en el OLED.
+
 ## Pruebas de punta a punta e interoperabilidad
 
-Hechas el 29/11. El detalle está en el paso I1 de [`PLAN.md`](PLAN.md).
+Hechas el 29/11.
 
 - **Punta a punta con nuestro firmware: funcionó.** El collar y la unidad corrieron simulados en Wokwi. La unidad, compilada con `UNIT_TARGET=wokwi-ovenbird`, sube los datos a Ovenbird por Wi-Fi, porque Wokwi no simula Bluetooth. Se emparejó con un código generado por nuestro frontend (canjeado con `POST /v1/app/pair` y un `uid` nuevo). El collar apareció en "Collares disponibles", se vinculó a una mascota, y se vieron la posición en vivo en el mapa, el indicador de precisión y el recorrido filtrado, todo con la hora actual. El camino con Bluetooth (unidad → app → nube) está implementado en el firmware para la placa, pero no se probó porque no tuvimos una placa ESP32.
 - **Prueba cruzada: nuestro frontend con el backend del Grupo 3 (`link-loss-zones`).** Alcanzó con cambiar `NEXT_PUBLIC_API_URL`. Funcionaron `/capabilities`, CORS, los errores RFC 9457, el registro, el login, las mascotas y `GET /devices` con el formato común. Las pantallas de calidad de GPS no aparecen, porque ese backend no anuncia la variante `gps-quality`. El vínculo del collar no se pudo probar ahí por el problema del re-emparejamiento (ver abajo). La prueba al revés (el frontend del Grupo 3 con nuestro backend) no se hizo.

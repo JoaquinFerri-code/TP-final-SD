@@ -73,7 +73,7 @@ export function embedTokenSource(
   };
 }
 
-// --- Lectura de los DPs de `ob.lora.unit` (PLAN.md §2.2) ---------------------
+// --- Lectura de los DPs de `ob.lora.unit` (forma real verificada) ---------------------
 
 type Dps = EmbedStatus['dps'];
 

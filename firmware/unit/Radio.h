@@ -8,7 +8,7 @@
 // El resto del codigo no sabe si hay un SX1278 o un puerto serie.
 //
 // A diferencia de la del collar, receive() tambien devuelve RSSI y SNR: la
-// variante del grupo 2 los publica (GUIA §7.2).
+// variante del grupo 2 los publica.
 // =====================================================================
 struct RxInfo {
   bool    valid = false;   // false: la radio no mide senal (RadioSim)

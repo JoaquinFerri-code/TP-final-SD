@@ -20,7 +20,7 @@ constexpr uint32_t ALERT_BEEP_MS        = 300;
 constexpr uint32_t DISPLAY_REFRESH_MS   = 1000;
 
 // ---- FW_VERSION (BLE) ----
-// FW_VERSION es la version del COLLAR: sale del TLV 0x01 de su telemetria (PAUTAS §1.1).
+// FW_VERSION es la version del COLLAR: sale del TLV 0x01 de su telemetria.
 // Este valor se publica solo hasta que llega el primer TLV 0x01; despues se
 // preserva el ultimo recibido (no vuelve a este default).
 #define FW_VERSION_DEFAULT "1.0.0"
@@ -90,8 +90,8 @@ constexpr uint8_t  SEQ_HISTORY_LEN        = 4;    // SEQ recordados para descart
 constexpr uint32_t LINK_OFFLINE_MIN_S     = 60;   // collar_online = false tras max(2*I + 30 s, 60 s)
 constexpr uint32_t LINK_OFFLINE_SLACK_S   = 30;
 constexpr uint32_t LINK_OFFLINE_SAVE_S    = 360;  // si no se conoce I y el collar esta en MODO_AHORRO
-// RSSI/SNR publicados: 0 = del ultimo paquete (PAUTAS §1.3); N > 0 = media movil
-// exponencial con peso 1/2^N (GUIA §7.2 propone suavizar). Ver ESTADO_UNIDAD.
+// RSSI/SNR publicados: 0 = del ultimo paquete; N > 0 = media movil
+// exponencial con peso 1/2^N (suavizado opcional).
 constexpr uint8_t  LINK_EMA_SHIFT         = 0;
 
 // ---- Rangos de los comandos (acuerdo) ----
