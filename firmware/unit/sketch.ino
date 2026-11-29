@@ -186,13 +186,15 @@ void handleTelemetry(const uint8_t* b, size_t n, const RxInfo& info, uint32_t no
   unit.fix.hasQuality = t.hasGpsQuality;      // collar ajeno sin TLV 0x20: calidad "desconocida"
   unit.fix.sats       = t.sats;
   unit.fix.hdopX100   = t.hdopX100;
+  unit.fix.hasGpsExt  = t.hasGpsExt;
+  unit.fix.qflags     = t.qflags;
   unit.fix.fixAgeS    = t.fixAgeS;
   unit.status.batteryPct = (t.batPct <= 100) ? t.batPct : ObBle::BATTERY_UNKNOWN;   // fuera de rango = desconocida
 
   onCollarTelemetry(now);
   if (t.hasFw) onCollarFwVersion(t.fwMajor, t.fwMinor, t.fwPatch);
   publishStatus(now);
-  diag("telemetria seq %u fix %u bat %u", t.seq, t.fixType, t.batPct);
+  diag("telemetria seq %u fix publicado %u bat %u", t.seq, ObBle::publishedFix(unit.fix), t.batPct);
 }
 
 // ---- Comandos por LoRa ----

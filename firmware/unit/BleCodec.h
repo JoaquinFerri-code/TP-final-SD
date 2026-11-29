@@ -54,6 +54,8 @@ struct CollarFix {
   bool     hasQuality = false; // llego el TLV 0x20 (un collar de otro grupo puede no mandarlo)
   uint8_t  sats     = 0;       // del TLV 0x20
   uint16_t hdopX100 = HDOP_UNKNOWN;
+  bool     hasGpsExt = false;  // TLV 0x21 del Grupo 2; opcional para collares de otros grupos
+  uint8_t  qflags   = 0;       // TLV 0x21: bits 2-4 = motivo de rechazo
   uint16_t fixAgeS  = 0;       // FIX_AGE de la telemetria (0xFFFF = nunca hubo fix)
   bool     jumpRejected = false; // lo pone JumpFilter (sketch): salto fisicamente imposible
 };
@@ -82,6 +84,11 @@ inline uint8_t publishedFix(const CollarFix& c) {
     if (c.sats < GPS_MIN_SATS) return 0;
     if (c.hdopX100 == HDOP_UNKNOWN || c.hdopX100 > GPS_MAX_HDOP_X100) return 0;
   }
+  // El collar del Grupo 2 conserva la ultima coordenada aceptada cuando una
+  // lectura nueva se rechaza. No se debe republicar esa coordenada como fix
+  // vigente; respeta el motivo que informa su TLV propio 0x21. Otros grupos
+  // sin este TLV siguen usando el filtro comun de arriba y JumpFilter.
+  if (c.hasGpsExt && ((c.qflags >> 2) & 0x07) != 0) return 0;
   if (c.jumpRejected) return 0;                          // salto imposible (JumpFilter.h), con o sin TLV 0x20
   return fix;
 }
