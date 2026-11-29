@@ -1,6 +1,11 @@
 # Wokwi para VS Code: indica que firmware cargar en diagram.json.
-# Generarlo antes con ./build.sh (arduino-cli, core esp32:esp32).
+# Generarlo antes con ./build.sh (por defecto UNIT_TARGET=wokwi: RadioSim y sin BLE).
 [wokwi]
 version = 1
 firmware = "build/sketch.ino.merged.bin"
 elf = "build/sketch.ino.elf"
+
+# Opcional: expone el puerto serie de la unidad al PC (TCP 4001; el collar usa 4000),
+# para el puente collar <-> unidad. Descomentar solo cuando haga falta y compilar
+# con UNIT_RADIOSIM_HEX=0 (bytes crudos), igual que el collar sin RADIOSIM_HEX_MONITOR.
+# rfc2217ServerPort = 4001

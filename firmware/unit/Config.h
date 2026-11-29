@@ -28,7 +28,10 @@ constexpr uint8_t FW_DEFAULT_MAJOR = 1, FW_DEFAULT_MINOR = 0, FW_DEFAULT_PATCH =
 
 // ---- BLE (perfil Ovenbird v1) ----
 // 1 = placa real. 0 = Wokwi: no simula Bluetooth y NimBLEDevice::init puede colgarse.
+// build.sh lo fija segun UNIT_TARGET (wokwi/placa); este valor es el del Arduino IDE.
+#ifndef OB_BLE_ENABLED
 #define OB_BLE_ENABLED 1
+#endif
 constexpr uint16_t BLE_ADV_MIN_MS    = 100;     // intervalo de advertising pedido por el perfil:
 constexpr uint16_t BLE_ADV_MAX_MS    = 500;     // entre 100 y 500 ms
 constexpr uint32_t OB_MIN_REPORT_MS  = 1000;    // Ovenbird acepta como maximo 1 reporte/s por dispositivo
@@ -51,11 +54,18 @@ constexpr uint32_t REQ_TELEMETRY_MIN_GAP_MS = 10000;  // como mucho uno cada 10 
 
 // ---- Radio con el collar ----
 // 1 = placa real con SX1278 (RadioLoRa). 0 = RadioSim por el puerto serie (Wokwi, o
-// placa conectada a un collar simulado). Para Wokwi: RADIO_USE_LORA 0 y OB_BLE_ENABLED 0.
+// placa conectada a un collar simulado). No hace falta editarlo: build.sh lo fija con
+// UNIT_TARGET=wokwi (RadioSim, sin BLE) o UNIT_TARGET=placa (LoRa + BLE). Estos valores
+// son los que usa el Arduino IDE (placa).
+#ifndef RADIO_USE_LORA
 #define RADIO_USE_LORA 1
+#endif
 // Solo RadioSim: 1 = tramas en hexadecimal por el Monitor Serie (pruebas a mano, admite
 // lineas de diagnostico "#"); 0 = bytes crudos 115200 8N1 (puente con el collar; sin texto).
+// build.sh: UNIT_RADIOSIM_HEX=0 para el puente.
+#ifndef RADIOSIM_HEX_MONITOR
 #define RADIOSIM_HEX_MONITOR 1
+#endif
 
 // Parametros fisicos OBLIGATORIOS del acuerdo (spec Parte I §1). No cambiarlos.
 constexpr long    LORA_FREQ_HZ   = 433175000L;  // 433.175 MHz

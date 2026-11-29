@@ -10,6 +10,10 @@
 //
 //  ESCUCHA_CONTINUA = 1: se manda enseguida y se reintenta cada 1 s con el
 //                        mismo CMD_ID, hasta CMD_MAX_SENDS envios en total.
+//                        UN comando en vuelo a la vez, en orden de llegada: el
+//                        collar solo recuerda el ultimo CMD_ID (spec §4.2), y si
+//                        se intercalaran reintentos de dos comandos, re-ejecutaria
+//                        el primero (por ejemplo, reiniciaria el buzzer).
 //  ESCUCHA_CONTINUA = 0: el collar solo escucha 500 ms tras su telemetria. Los
 //                        comandos esperan en la cola y se mandan dentro de los
 //                        100 ms posteriores a recibir una telemetria (un envio
@@ -29,6 +33,7 @@ public:
     uint8_t  sends = 0;          // envios hechos
     uint32_t lastSendMs = 0;
     uint32_t window = 0;         // ultima ventana de telemetria en la que se mando (modo 0)
+    uint32_t order = 0;          // orden de llegada
   };
 
   enum EventType : uint8_t { NONE, SEND, TIMEOUT };
@@ -42,6 +47,7 @@ public:
         q_[i] = Entry();
         q_[i].used = true;
         q_[i].loraId = loraId; q_[i].code = code; q_[i].plen = plen;
+        q_[i].order = nextOrder_++;
         if (plen) memcpy(q_[i].params, params, plen);
         return true;
       }
@@ -59,23 +65,42 @@ public:
   Event poll(uint32_t nowMs, bool continuousListen) {
     Event ev;
     if (windowOpen_ && (uint32_t)(nowMs - windowStartMs_) > CMD_WINDOW_MS) windowOpen_ = false;
+
+    // 1) Vencidos: ultimo envio hecho y 1 s sin ACK (cualquier modo).
     for (uint8_t i = 0; i < LEN; i++) {
       Entry& e = q_[i];
-      if (!e.used) continue;
-      bool waited = (uint32_t)(nowMs - e.lastSendMs) >= CMD_RETRY_MS;
-      if (e.sends >= CMD_MAX_SENDS) {
-        if (waited) { ev.type = TIMEOUT; ev.entry = e; e.used = false; return ev; }
-        continue;
-      }
-      bool due = continuousListen ? (e.sends == 0 || waited)
-                                  : (windowOpen_ && e.window != windowSeq_);
-      if (due) {
-        e.sends++; e.lastSendMs = nowMs; e.window = windowSeq_;
-        ev.type = SEND; ev.entry = e;
-        return ev;
+      if (e.used && e.sends >= CMD_MAX_SENDS && waited(e, nowMs)) {
+        ev.type = TIMEOUT; ev.entry = e; e.used = false; return ev;
       }
     }
-    return ev;
+
+    if (continuousListen) {
+      // 2) Hay alguno en vuelo: solo se reintenta ese; los demas esperan su turno.
+      bool inFlight = false;
+      for (uint8_t i = 0; i < LEN; i++) {
+        Entry& e = q_[i];
+        if (!e.used || e.sends == 0) continue;
+        inFlight = true;
+        if (e.sends < CMD_MAX_SENDS && waited(e, nowMs)) return send(e, nowMs);
+      }
+      if (inFlight) return ev;
+      // 3) Ninguno en vuelo: sale el mas viejo.
+      Entry* oldest = nullptr;
+      for (uint8_t i = 0; i < LEN; i++) {
+        if (q_[i].used && (oldest == nullptr || (int32_t)(q_[i].order - oldest->order) < 0)) oldest = &q_[i];
+      }
+      return oldest ? send(*oldest, nowMs) : ev;
+    }
+
+    // ESCUCHA_CONTINUA = 0: todos los pendientes, una vez por ventana, en orden de llegada.
+    if (!windowOpen_) return ev;
+    Entry* next = nullptr;
+    for (uint8_t i = 0; i < LEN; i++) {
+      Entry& e = q_[i];
+      if (!e.used || e.sends >= CMD_MAX_SENDS || e.window == windowSeq_) continue;
+      if (next == nullptr || (int32_t)(e.order - next->order) < 0) next = &e;
+    }
+    return next ? send(*next, nowMs) : ev;
   }
 
   // ACK del collar. Coincide si CMD_ID y CMD_CODE son los de un comando en la cola;
@@ -106,7 +131,15 @@ public:
   }
 
 private:
+  static bool waited(const Entry& e, uint32_t nowMs) { return (uint32_t)(nowMs - e.lastSendMs) >= CMD_RETRY_MS; }
+  Event send(Entry& e, uint32_t nowMs) {
+    e.sends++; e.lastSendMs = nowMs; e.window = windowSeq_;
+    Event ev; ev.type = SEND; ev.entry = e;
+    return ev;
+  }
+
   Entry    q_[LEN];
+  uint32_t nextOrder_ = 0;
   uint32_t windowSeq_ = 0;
   uint32_t windowStartMs_ = 0;
   bool     windowOpen_ = false;
