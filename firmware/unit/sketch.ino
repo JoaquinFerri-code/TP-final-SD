@@ -369,9 +369,13 @@ void drawStatus(uint32_t now) {
     case OvenbirdSim::WIFI_CONNECTING:display.println(F("WiFi...")); break;
     case OvenbirdSim::WIFI_ERROR:     display.println(F("WiFi error")); break;
     case OvenbirdSim::TIME_SYNC:      display.println(F("hora UTC...")); break;
+    case OvenbirdSim::TIME_READY:     display.println(F("hora lista")); break;
     case OvenbirdSim::READY:          display.println(F("Ovenbird OK")); break;
     case OvenbirdSim::SENDING:        display.println(F("subiendo...")); break;
-    case OvenbirdSim::HTTP_ERROR:     display.println(F("HTTP error")); break;
+    case OvenbirdSim::HTTP_ERROR:
+      display.print(F("HTTP "));
+      display.println(ovenbird.httpStatus());
+      break;
   }
 #else
   display.print(F("BLE: "));

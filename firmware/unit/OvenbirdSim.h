@@ -7,13 +7,14 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <time.h>
+#include <sys/time.h>
 #include <math.h>
 #include "OvenbirdSim.local.h"
 #include "ble_profile.h"
 
 class OvenbirdSim {
 public:
-  enum State : uint8_t { SIM_DISABLED, WIFI_CONNECTING, WIFI_ERROR, TIME_SYNC, READY, SENDING, HTTP_ERROR };
+  enum State : uint8_t { SIM_DISABLED, WIFI_CONNECTING, WIFI_ERROR, TIME_SYNC, TIME_READY, READY, SENDING, HTTP_ERROR };
 
   struct Report {
     double lat;
@@ -50,6 +51,7 @@ public:
   }
 
   State state() const { return state_; }
+  int httpStatus() const { return httpStatus_; }
 
 private:
   static void taskEntry(void* arg) { static_cast<OvenbirdSim*>(arg)->run(); }
@@ -68,9 +70,7 @@ private:
           WiFi.reconnect();
           continue;
         }
-        configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-        state_ = TIME_SYNC;
-        for (uint8_t i = 0; i < 30 && time(nullptr) < 1700000000; ++i) vTaskDelay(pdMS_TO_TICKS(500));
+        syncClock();
       }
 
       Report r;
@@ -78,11 +78,68 @@ private:
       if (time(nullptr) < 1700000000) {
         state_ = TIME_SYNC;
         xQueueOverwrite(queue_, &r);
+        if ((uint32_t)(millis() - lastHttpDateAttemptMs_) >= 15000UL) {
+          lastHttpDateAttemptMs_ = millis();
+          if (syncTimeFromHttpDate()) state_ = TIME_READY;
+        }
         vTaskDelay(pdMS_TO_TICKS(1000));
         continue;
       }
       sendReport(r);
     }
+  }
+
+  void syncClock() {
+    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+    state_ = TIME_SYNC;
+    for (uint8_t i = 0; i < 30 && time(nullptr) < 1700000000; ++i) vTaskDelay(pdMS_TO_TICKS(500));
+    if (time(nullptr) >= 1700000000 || syncTimeFromHttpDate()) {
+      state_ = TIME_READY;
+    }
+    lastHttpDateAttemptMs_ = millis();
+  }
+
+  bool syncTimeFromHttpDate() {
+    WiFiClientSecure client;
+    client.setInsecure(); // prototipo Wokwi; validar el certificado fuera de esta simulacion
+    HTTPClient http;
+    const String url = String(OB_SIM_BASE_URL) + "/";
+    if (!http.begin(client, url)) return false;
+    const char* headers[] = { "Date" };
+    http.collectHeaders(headers, 1);
+    http.setTimeout(8000);
+    const int status = http.sendRequest("HEAD");
+    const String dateHeader = http.header("Date");
+    http.end();
+    if (status <= 0 || dateHeader.length() < 20) return false;
+
+    char weekday[4] = {}, monthName[4] = {};
+    int day = 0, year = 0, hour = 0, minute = 0, second = 0;
+    if (sscanf(dateHeader.c_str(), "%3s, %d %3s %d %d:%d:%d",
+               weekday, &day, monthName, &year, &hour, &minute, &second) != 7) return false;
+
+    static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    const char* monthPos = strstr(months, monthName);
+    if (!monthPos || year < 2024 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) return false;
+    const int month = (int)((monthPos - months) / 3) + 1;
+    const int64_t epoch = (int64_t)daysFromCivil(year, (unsigned)month, (unsigned)day) * 86400
+                        + hour * 3600 + minute * 60 + second;
+    if (epoch < 1700000000LL) return false;
+
+    struct timeval tv = {};
+    tv.tv_sec = (time_t)epoch;
+    tv.tv_usec = 0;
+    return settimeofday(&tv, nullptr) == 0;
+  }
+
+  static int64_t daysFromCivil(int year, unsigned month, unsigned day) {
+    year -= month <= 2;
+    const int era = (year >= 0 ? year : year - 399) / 400;
+    const unsigned yearOfEra = (unsigned)(year - era * 400);
+    const unsigned monthPrime = month > 2 ? month - 3 : month + 9;
+    const unsigned dayOfYear = (153 * monthPrime + 2) / 5 + day - 1;
+    const unsigned dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+    return (int64_t)era * 146097 + dayOfEra - 719468;
   }
 
   void sendReport(const Report& r) {
@@ -119,12 +176,13 @@ private:
     client.setInsecure(); // prototipo Wokwi: instalar CA antes de cualquier uso real
     HTTPClient http;
     String url = String(OB_SIM_BASE_URL) + "/v1/ingest";
-    if (!http.begin(client, url)) { state_ = HTTP_ERROR; return; }
+    if (!http.begin(client, url)) { httpStatus_ = -100; state_ = HTTP_ERROR; return; }
     http.setTimeout(8000);
     http.addHeader("Content-Type", "application/json");
     http.addHeader("Authorization", String("Bearer ") + OB_SIM_BRIDGE_TOKEN);
     int status = http.POST((uint8_t*)body, strlen(body));
     http.end();
+    httpStatus_ = status;
     state_ = (status >= 200 && status < 300) ? READY : HTTP_ERROR;
   }
 
@@ -135,6 +193,8 @@ private:
 
   QueueHandle_t queue_ = nullptr;
   volatile State state_ = SIM_DISABLED;
+  volatile int httpStatus_ = 0;
   uint32_t cloudSeq_ = 0;
+  uint32_t lastHttpDateAttemptMs_ = 0;
 };
 

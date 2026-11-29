@@ -52,9 +52,10 @@ El `bridgeToken` se obtiene al asociar/registrar un dispositivo para el producto
 
 - `sin token`: el valor sigue siendo el placeholder; editar la configuracion local y recompilar.
 - `WiFi...` / `WiFi error`: revisar gateway de Wokwi y la configuracion SSID/canal.
-- `hora UTC...`: espera NTP; sin hora valida no manda reportes.
+- `hora UTC...`: espera NTP y, si no responde, intenta obtener la hora del encabezado HTTP `Date` de Ovenbird; sin hora valida no manda reportes.
+- `hora lista`: reloj UTC sincronizado; espera telemetria para publicar.
 - `subiendo...`: envio HTTPS en curso.
-- `HTTP error`: revisar URL, token, permisos del dispositivo, pairing y disponibilidad de Ovenbird.
+- `HTTP <código>`: revisar URL, token, permisos del dispositivo, pairing y disponibilidad de Ovenbird. Los códigos negativos son errores de transporte reportados por `HTTPClient`; `-100` significa que no se pudo iniciar HTTPS. Los códigos HTTP `4xx` apuntan a URL, token/permisos o payload; los `5xx`, a un problema de servicio.
 - `Ovenbird OK`: el ultimo POST devolvio HTTP 2xx.
 
 Para volver al modo de simulacion anterior: `$env:UNIT_TARGET = "wokwi"; bash build.sh`. Para placa, usar `UNIT_TARGET=placa`; ese modo no incluye este uploader.
