@@ -118,8 +118,8 @@ int main() {
     CHECK(opcodeToLora(0) == LORA_CMD_NONE && opcodeToLora(3) == LORA_CMD_NONE, "opcode desconocido => sin equivalente"); }
   { CHECK(loraResultToBle(Proto::ACK_OK) == RES_OK, "LoRa OK => 0");
     CHECK(loraResultToBle(Proto::ACK_UNSUPPORTED) == RES_UNSUPPORTED, "LoRa UNSUPPORTED => 2");
-    CHECK(loraResultToBle(Proto::ACK_INVALID_PARAM) == RES_UNSUPPORTED, "LoRa INVALID_PARAM => 2 (a acordar)");
-    CHECK(loraResultToBle(Proto::ACK_FAILED) == RES_NO_RESPONSE, "LoRa FAILED => 3 (a acordar)"); }
+    CHECK(loraResultToBle(Proto::ACK_INVALID_PARAM) == RES_UNSUPPORTED, "LoRa INVALID_PARAM => 2");
+    CHECK(loraResultToBle(Proto::ACK_FAILED) == RES_NO_RESPONSE, "LoRa FAILED => 3"); }
   { CHECK(!argValid(OP_SET_INTERVAL, 4) && argValid(OP_SET_INTERVAL, 5), "set_interval: minimo 5");
     CHECK(argValid(OP_SET_INTERVAL, 3600) && !argValid(OP_SET_INTERVAL, 3601), "set_interval: maximo 3600");
     CHECK(argValid(OP_FIND_ME, 0) && argValid(OP_FIND_ME, 60) && !argValid(OP_FIND_ME, 61), "find_me: 0..60");

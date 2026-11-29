@@ -155,7 +155,7 @@ inline uint8_t opcodeToLora(uint8_t opcode) {
 
 // Resultado del ACK de LoRa -> resultado BLE (PAUTAS §3.2).
 // INVALID_PARAM y FAILED no existen en BLE: se usan 2 y 3 (sugerencia de
-// las pautas, pendiente de acordar con el grupo).
+// las pautas, decidida por el grupo).
 inline uint8_t loraResultToBle(uint8_t loraResult) {
   switch (loraResult) {
     case LORA_ACK_OK:            return RES_OK;

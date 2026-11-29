@@ -217,7 +217,7 @@ Collar → unidad → app → nube → backend → mapa del frontend.
 
 ### Decisiones con el grupo
 - [ ] TLV `0x22` (hora del fix). Hasta que se defina, `LOCATION.ts` va en `0`.
-- [ ] Traducción de resultados: INVALID_PARAM → 2 y FAILED → 3.
+- [x] Traducción de resultados: INVALID_PARAM → 2 y FAILED → 3 (decidido).
 - [ ] Incongruencias L1 a L4 de `LORA_UNIDAD.md` §10:
   - RSSI suavizado o del último paquete;
   - `collar_online` sin intervalo conocido;
