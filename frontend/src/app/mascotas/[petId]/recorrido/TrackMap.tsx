@@ -15,6 +15,7 @@ import 'leaflet/dist/leaflet.css';
 import type * as Leaflet from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { describeDiscarded, formatDateTime } from '@/lib/gpsQuality';
+import { installLeafletUnmountGuard, leafletFrom } from '@/lib/leafletGuard';
 import type { GpsTrackPoint } from '@/lib/types';
 
 /** Vista inicial (la misma del SDK), hasta que hay puntos para encuadrar. */
@@ -60,8 +61,8 @@ export function TrackMap({
     let cancelled = false;
     let map: Leaflet.Map | null = null;
     void import('leaflet').then((mod) => {
-      const L = ((mod as unknown as { default?: typeof Leaflet }).default ??
-        mod) as typeof Leaflet;
+      const L = leafletFrom(mod);
+      installLeafletUnmountGuard(L);
       if (cancelled || !host.current) return;
       // Canvas: miles de puntos (7 días) se dibujan mucho más rápido que con SVG.
       map = L.map(host.current, { preferCanvas: true }).setView(
@@ -77,8 +78,13 @@ export function TrackMap({
     });
     return () => {
       cancelled = true;
-      map?.remove();
       loaded.current = null;
+      if (!map) return;
+      // Detener desplazamientos en curso y quitar el mapa. El zoom animado que quede
+      // pendiente lo neutraliza `installLeafletUnmountGuard` dentro de `remove()`.
+      map.stop();
+      map.remove();
+      map = null;
     };
   }, []);
 

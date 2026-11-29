@@ -8,9 +8,19 @@
  * desplazamiento, la grilla pasa de una a dos columnas), el mapa quedaría con
  * huecos grises. Para no tocar los mapas por dentro (`DeviceMap` no expone su
  * instancia), el marco avisa con un `resize` de la ventana y cada mapa hace su
- * propio `invalidateSize()`.
+ * propio `invalidateSize()`. El aviso no se manda si el marco ya se está
+ * desmontando o si adentro ya no hay un mapa.
+ *
+ * El marco también instala `installLeafletUnmountGuard`, que cubre al mapa de
+ * `DeviceMap` si se desmonta en medio de un zoom animado.
  */
 import { useEffect, useRef } from 'react';
+import { installLeafletUnmountGuard, leafletFrom } from '@/lib/leafletGuard';
+
+/** Hay un mapa vivo adentro: Leaflet quita su `.leaflet-map-pane` en `remove()`. */
+function hasLiveMap(node: HTMLElement): boolean {
+  return node.isConnected && node.querySelector('.leaflet-map-pane') !== null;
+}
 
 export function MapFrame({
   className,
@@ -22,21 +32,34 @@ export function MapFrame({
   const frame = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    void import('leaflet').then((mod) =>
+      installLeafletUnmountGuard(leafletFrom(mod)),
+    );
+  }, []);
+
+  useEffect(() => {
     const node = frame.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
+    let active = true;
     let width = node.getBoundingClientRect().width;
     let pending = 0;
     const observer = new ResizeObserver(([entry]) => {
+      if (!active) return;
       const next = entry.contentRect.width;
       if (Math.abs(next - width) < 1) return;
       width = next;
+      if (!hasLiveMap(node)) return;
       cancelAnimationFrame(pending);
-      pending = requestAnimationFrame(() =>
-        window.dispatchEvent(new Event('resize')),
-      );
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        if (active && hasLiveMap(node)) {
+          window.dispatchEvent(new Event('resize'));
+        }
+      });
     });
     observer.observe(node);
     return () => {
+      active = false;
       observer.disconnect();
       cancelAnimationFrame(pending);
     };
