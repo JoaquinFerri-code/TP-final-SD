@@ -15,7 +15,8 @@ constexpr uint8_t PIN_LORA_NSS  = 5;
 constexpr uint8_t PIN_LORA_RST  = 14;
 constexpr uint8_t PIN_LORA_DIO0 = 26;
 
-constexpr uint16_t LINKED_COLLAR_DEV_ID = 0x0201;   // valor de prueba (Wokwi es publico)
+//constexpr uint16_t LINKED_COLLAR_DEV_ID = 0x0201;   // valor de prueba (Wokwi es publico)
+constexpr uint16_t LINKED_COLLAR_DEV_ID = 0x0301;
 constexpr uint32_t ALERT_BEEP_MS        = 300;
 constexpr uint32_t DISPLAY_REFRESH_MS   = 1000;
 
