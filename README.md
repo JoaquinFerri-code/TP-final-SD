@@ -2,7 +2,7 @@
 
 ## Descripción de la variante
 
-_Pendiente._
+_Pendiente_
 
 ## Arquitectura
 
