@@ -70,11 +70,15 @@ private:
 // perder decimales en la cuenta entera.
 class LinkSignal {
 public:
+  // emaShift: por defecto el de Config.h (0 = ultimo paquete). Se puede pasar otro
+  // valor solo para probar el modo suavizado sin tocar la configuracion.
+  explicit LinkSignal(uint8_t emaShift = LINK_EMA_SHIFT) : shift_(emaShift) {}
+
   void add(int16_t rssiDbm, int16_t snrDb) {
     int32_t r = (int32_t)rssiDbm * 16, s = (int32_t)snrDb * 16;
-    if (!has_ || LINK_EMA_SHIFT == 0) { rssiQ4_ = r; snrQ4_ = s; has_ = true; return; }
-    rssiQ4_ += (r - rssiQ4_) / (1 << LINK_EMA_SHIFT);
-    snrQ4_  += (s - snrQ4_)  / (1 << LINK_EMA_SHIFT);
+    if (!has_ || shift_ == 0) { rssiQ4_ = r; snrQ4_ = s; has_ = true; return; }
+    rssiQ4_ += (r - rssiQ4_) / (1 << shift_);
+    snrQ4_  += (s - snrQ4_)  / (1 << shift_);
   }
   bool has() const { return has_; }
   int8_t rssiDbm() const { return clampI8(roundQ4(rssiQ4_)); }
@@ -83,6 +87,7 @@ public:
 private:
   static int32_t roundQ4(int32_t q) { return q >= 0 ? (q + 8) / 16 : -((-q + 8) / 16); }
   static int8_t clampI8(int32_t v) { return (int8_t)(v < -128 ? -128 : (v > 127 ? 127 : v)); }
+  uint8_t shift_;
   bool    has_ = false;
   int32_t rssiQ4_ = 0, snrQ4_ = 0;
 };

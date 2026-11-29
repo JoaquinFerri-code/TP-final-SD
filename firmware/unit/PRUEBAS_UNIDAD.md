@@ -23,13 +23,14 @@ arduino-cli lib install "NimBLE-Arduino" "LoRa" "Adafruit SSD1306" "Adafruit GFX
 
 ```bash
 cd firmware/test
-make test-unit      # unidad: BLE (84) y LoRa (96)
+make test-unit      # unidad: BLE (93), LoRa (124) y flujo (38)
 make test           # collar (67). Hay que correrlo también, porque Protocol.h es común
 ```
 Sin `make`:
 ```bash
 g++ -std=c++11 -Wall -Wextra -I../unit -I../common test_unit_ble.cpp   -o test_unit_ble   && ./test_unit_ble
 g++ -std=c++11 -Wall -Wextra -I../unit -I../common test_unit_radio.cpp -o test_unit_radio && ./test_unit_radio
+g++ -std=c++11 -Wall -Wextra -I../unit -I../common test_unit_flow.cpp  -o test_unit_flow  && ./test_unit_flow
 ```
 **Esperado:** todas las verificaciones OK y `0 fallas`.
 
@@ -39,7 +40,12 @@ Qué cubren:
 - RSSI y SNR;
 - la cola de comandos;
 - el filtro de saltos;
-- FW_VERSION.
+- FW_VERSION;
+- el **flujo completo** (`test_unit_flow.cpp`, contra `UnitCore.h` y `BleNotifier.h` con puertos simulados):
+  - evaluación de campos (batería fuera de rango, FW_VERSION, salto imposible);
+  - cuándo se notifica por BLE (1 por segundo, LOCATION primero, ACK sin límite, `STATUS.seq`);
+  - duplicados (no republica, pero mantiene `collar_online`; la trama corrupta no entra al historial);
+  - RSSI/SNR (un ACK también actualiza, RadioSim no pisa el último valor).
 
 ---
 
@@ -48,7 +54,7 @@ Qué cubren:
 ```bash
 cd firmware/unit
 ./build.sh                      # Wokwi: RadioSim en hex, sin BLE (por defecto)
-UNIT_TARGET=placa ./build.sh    # placa: LoRa real + BLE
+UNIT_TARGET=placa ./build.sh    # placa: LoRa real + BLE -> build-placa/ (no pisa el build/ de Wokwi)
 UNIT_RADIOSIM_HEX=0 ./build.sh  # Wokwi en bytes crudos (para un puente serie)
 ```
 No hace falta editar `Config.h`.
@@ -65,10 +71,13 @@ No hace falta editar `Config.h`.
    - `# unidad G2 - radio ok`;
    - la trama `AA 55 01 02 0C 02 01 .. 03 00 .. ..` (`REQUEST_TELEMETRY`) 4 veces;
    - `# cmd N codigo 0x03 sin respuesta del collar`.
-4. **Telemetría válida:** pegar en el Monitor Serie una línea `AA 55 01 01 ...` de `firmware/test/salida_esperada_collar.txt` y apretar Enter.
+4. **Telemetría válida:** pegar en el Monitor Serie una línea `AA 55 01 01 ...` de `firmware/test/salida_esperada_collar.txt`, **de la línea 8 en adelante** (SEQ 3, 4, …), y apretar Enter.
    - Por Serial: `# telemetria seq X fix Y bat Z` y `# collar online`.
    - En el OLED: `online`, fix, HDOP y satélites.
 5. **Duplicada:** pegar la misma línea otra vez → `# telemetria duplicada seq X`.
+   > Las líneas 2, 4 y 6 (SEQ 0, 1 y 2) son las tramas de arranque del collar y traen **REINICIO = 1** (`FLAGS 0x16`). Repetidas **se aceptan**, y es lo esperado: la spec (Parte I, Reglas 3) manda limpiar el historial de `SEQ` cuando llega REINICIO = 1.
+   >
+   > Una línea con REINICIO = 0 también se acepta si entre las dos pegadas hubo una con REINICIO = 1 o 4 telemetrías distintas, porque se recuerdan solo los últimos 4 `SEQ`.
 6. **Corrupta:** cambiar un byte → `# telemetria descartada (motivo 4)` (CRC).
 7. **Enlace caído:** no pegar nada durante 60 s → `# collar offline`.
 
@@ -88,6 +97,7 @@ Los vectores de la especificación común usan `DEV_ID 0x0401`. Para probarlos t
    - Copiar una línea `AA 55 01 01 ...` del collar y pegarla en la unidad.
    - Tiene que salir lo mismo que en la sección 3, paso 4.
    - Repetirlo seguido, en menos de 60 s entre pegadas, para que no pase a offline.
+   - Para probar duplicados, usar una telemetría de la cuarta en adelante. Las 3 primeras después de arrancar el collar traen REINICIO = 1, y repetidas se aceptan (ver sección 3, paso 5).
 4. **De la unidad al collar:**
    - Reiniciar la unidad, copiar su trama `AA 55 01 02 ...` y pegarla en el collar.
    - El collar responde con un ACK `AA 55 01 03 ...` y, enseguida, una telemetría con FW.
@@ -104,7 +114,7 @@ Los vectores de la especificación común usan `DEV_ID 0x0401`. Para probarlos t
 1. Compilar y cargar (`COMy` es el puerto de la placa; se ve con `arduino-cli board list`):
    ```bash
    cd firmware/unit && UNIT_TARGET=placa ./build.sh
-   arduino-cli upload  -p COMy --fqbn esp32:esp32:esp32 --input-dir build
+   arduino-cli upload  -p COMy --fqbn esp32:esp32:esp32 --input-dir build-placa
    arduino-cli monitor -p COMy -c baudrate=115200
    ```
 2. Por Serial tiene que salir `# unidad G2 - radio ok` (o `ERROR (se reintenta)` si no hay módulo LoRa) y `# BLE anunciando`.
@@ -154,7 +164,7 @@ arduino-cli upload -p COMx --fqbn arduino:avr:nano --input-dir build
 #   Nano clon con bootloader viejo: --fqbn arduino:avr:nano:cpu=atmega328old
 
 cd ../unit && UNIT_TARGET=placa ./build.sh
-arduino-cli upload  -p COMy --fqbn esp32:esp32:esp32 --input-dir build
+arduino-cli upload  -p COMy --fqbn esp32:esp32:esp32 --input-dir build-placa
 arduino-cli monitor -p COMy -c baudrate=115200
 ```
 
@@ -204,6 +214,29 @@ Collar → unidad → app → nube → backend → mapa del frontend.
 - [ ] Primer emparejamiento con la app y un código del frontend del grupo (sección 7). Depende del backend (B5) y del frontend (F4).
 - [ ] De punta a punta hasta el mapa (sección 8).
 - [ ] Prueba cruzada con el collar de otro grupo: sin TLV `0x20`, la calidad tiene que salir "desconocida".
+
+### Tests automáticos que faltan (para el grupo)
+Ya existen `UnitCore.h` y `BleNotifier.h`, así que se escriben en `firmware/test/test_unit_flow.cpp`, con el mismo `FakePorts`.
+- [ ] **Conexión del collar:**
+  - A1: la primera telemetría válida publica STATUS con `collar_online = 1`.
+  - A2: 60 s sin tramas publica `collar_online = 0`, y los comandos en cola terminan con ACK `3`.
+  - A3: un ACK solo, sin telemetría, también mantiene `collar_online`.
+  - A4: con ACK OK de SET_INTERVAL 60, el collar pasa a offline a los 150 s; con una telemetría con REINICIO, vuelve a 60 s.
+- [ ] **Recepción:**
+  - A5: con CRC malo, otro `DEV_ID` o TYPE desconocido, LOCATION y STATUS no cambian.
+  - El log dice el motivo, salvo para otro `DEV_ID`, que se descarta en silencio.
+- [ ] **Conexión BLE:**
+  - A9: `onConnect` hace que `takeConnectEvent()` dé true una sola vez.
+  - A10: al conectarse la app sale `REQUEST_TELEMETRY`. No sale otro si se reconecta antes de 10 s ni si ya hay uno en curso.
+  - A11: `onSubscribe` notifica el último valor.
+  - A12: desconectado, no se notifica nada.
+- [ ] **Comandos de punta a punta:**
+  - A17: COMMAND `07 00 01 0A 00` → trama FIND_ME byte a byte → ACK del collar → COMMAND_ACK `07 00 00`.
+  - A18: sin respuesta, salen 4 tramas y después `… 03`.
+  - A19: un `cmd_id` repetido recibe el mismo ACK, sin tráfico de radio.
+  - A20: un opcode o argumento inválido recibe `2` y no sale nada por radio.
+  - A21: el ACK de `REQUEST_TELEMETRY` no llega a la app.
+  - A22: si no hay lugar, la respuesta es `1` (ocupado).
 
 ### Herramientas (opcionales, ayudan a probar sin hardware)
 - [ ] Script del puente serie entre las dos simulaciones (`rfc2217://localhost:4000` ↔ `:4001`). Antes, preguntar si la cátedra entrega uno.

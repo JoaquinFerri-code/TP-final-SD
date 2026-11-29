@@ -15,6 +15,7 @@
 #include <freertos/queue.h>
 #include "Config.h"
 #include "BleCodec.h"
+#include "BleNotifier.h"   // cuando notificar (puro, probado en PC)
 
 // UUIDs del perfil v1 (mismos 16 bytes que ble_profile.h, en forma de texto).
 // Se usan como texto a proposito: las bibliotecas guardan los UUID de 128 bits
@@ -87,12 +88,12 @@ public:
   void setLocation(const uint8_t bytes[ObBle::LOCATION_LEN]) {
     if (!location_) return;
     location_->setValue(bytes, ObBle::LOCATION_LEN);
-    locationPending_ = true;
+    notifier_.markLocation();
   }
   void setStatus(const uint8_t bytes[ObBle::STATUS_LEN]) {
     if (!status_) return;
     status_->setValue(bytes, ObBle::STATUS_LEN);
-    statusPending_ = true;
+    notifier_.markStatus();
   }
 
   // Cambia el valor guardado de FW_VERSION. En el perfil v1 es solo lectura (sin
@@ -103,26 +104,16 @@ public:
 
   // true una sola vez por cada conexion nueva de la app (para pedir REQUEST_TELEMETRY
   // desde loop(): el callback del stack no ejecuta nada).
-  bool takeConnectEvent() {
-    if (!connectEvent_) return false;
-    connectEvent_ = false;
-    return true;
-  }
+  bool takeConnectEvent() { return notifier_.takeConnectEvent(); }
 
   // Llamar en cada loop(). Respeta el limite de Ovenbird: como mucho un reporte
   // por segundo para todo el dispositivo. Si llega un valor nuevo antes, se
   // manda solo el ultimo (no se acumula nada).
   void tick(uint32_t now) {
-    if (!connected_) return;
-    if (lastReportMs_ != 0 && now - lastReportMs_ < OB_MIN_REPORT_MS) return;
-    if (locationPending_) {
-      locationPending_ = false;
-      location_->notify();
-      lastReportMs_ = now ? now : 1;
-    } else if (statusPending_) {
-      statusPending_ = false;
-      status_->notify();
-      lastReportMs_ = now ? now : 1;
+    switch (notifier_.next(now)) {
+      case BleNotifier::LOCATION: location_->notify(); break;
+      case BleNotifier::STATUS:   status_->notify();   break;
+      default: break;
     }
   }
 
@@ -137,27 +128,25 @@ public:
     uint8_t b[ObBle::ACK_LEN];
     ObBle::buildAck(cmdId, result, b);
     ack_->setValue(b, ObBle::ACK_LEN);
-    if (connected_) ack_->notify();
+    if (notifier_.canNotifyAck()) ack_->notify();
   }
 
-  bool isConnected() const { return connected_; }
+  bool isConnected() const { return notifier_.connected(); }
   bool isStarted() const { return started_; }
   const char* name() const { return name_; }
 
   // ---------- Callbacks de NimBLE (corren en la tarea del stack BLE) ----------
   void onConnect(NimBLEServer*, NimBLEConnInfo&) override {
-    connected_ = true;
-    connectEvent_ = true;
+    notifier_.onConnect();
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
-    connected_ = false;   // advertiseOnDisconnect(true) vuelve a anunciar
+    notifier_.onDisconnect();   // advertiseOnDisconnect(true) vuelve a anunciar
   }
 
   // Al suscribirse la app, se le manda enseguida el ultimo valor conocido.
   void onSubscribe(NimBLECharacteristic* ch, NimBLEConnInfo&, uint16_t subValue) override {
-    if (subValue == 0) return;
-    if (ch == location_) locationPending_ = true;
-    if (ch == status_)   statusPending_ = true;
+    if (ch == location_) notifier_.onSubscribe(BleNotifier::LOCATION, subValue != 0);
+    if (ch == status_)   notifier_.onSubscribe(BleNotifier::STATUS, subValue != 0);
   }
 
   // Lo que escribe la app es entrada NO confiable. Aca solo se valida el largo y
@@ -183,10 +172,6 @@ private:
   NimBLECharacteristic* command_  = nullptr;
   NimBLECharacteristic* ack_      = nullptr;
   QueueHandle_t cmdQueue_ = nullptr;
-  volatile bool connected_ = false;
-  volatile bool connectEvent_ = false;
-  volatile bool locationPending_ = false;
-  volatile bool statusPending_ = false;
+  BleNotifier notifier_;
   bool     started_ = false;
-  uint32_t lastReportMs_ = 0;
 };

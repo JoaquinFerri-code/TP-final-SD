@@ -209,6 +209,29 @@ int main() {
     uint16_t back;
     CHECK(!t.findByLoraId(252, back), "el ACK de REQUEST_TELEMETRY no se asocia a ningun cmd_id de la app"); }
 
+  printf("== 11) Ampliacion: mensajes del perfil cerrado\n");
+  { uint8_t a[ACK_LEN];                                                       // B19
+    buildAck(0x1234, RES_BUSY, a);        CHECK(eq(a, ACK_LEN, hex("34 12 01")), "ACK ocupado: cmd_id 0x1234 little-endian + 1");
+    buildAck(0x1234, RES_UNSUPPORTED, a); CHECK(eq(a, ACK_LEN, hex("34 12 02")), "ACK no soportado: + 2");
+    buildAck(0x1234, RES_NO_RESPONSE, a); CHECK(eq(a, ACK_LEN, hex("34 12 03")), "ACK sin respuesta del collar: + 3"); }
+  { Status s; s.batteryPct = 80; s.rssiDbm = -92; s.snrDb = 7; s.seq = 10; s.ageS = 3;   // B20
+    uint8_t off[STATUS_LEN], on[STATUS_LEN];
+    s.collarOnline = false; buildStatus(s, off);
+    s.collarOnline = true;  buildStatus(s, on);
+    CHECK(off[3] == 0x00 && on[3] == 0x01, "flags: solo el bit 0 (collar_online), bits 1-7 en 0");
+    bool sameRest = true;
+    for (size_t i = 0; i < STATUS_LEN; i++) if (i != 3 && off[i] != on[i]) sameRest = false;
+    CHECK(sameRest, "online/offline no cambia ningun otro byte de STATUS"); }
+  { Status s; s.rssiDbm = -128; s.snrDb = -20;                               // B21
+    buildStatus(s, out);
+    CHECK(out[1] == 0x80 && out[2] == 0xEC, "RSSI -128 y SNR -20 en complemento a dos (int8)"); }
+  { CHECK(LOCATION_LEN == 16 && STATUS_LEN == 8 && ACK_LEN == 3 && COMMAND_LEN == 5 && UID_LEN == 6,   // B22
+          "largos del perfil v1: LOCATION 16, STATUS 8, ACK 3, COMMAND 5, UID 6"); }
+  { auto v = hex("FF FF 01 FF FF"); Command c;                               // B23
+    CHECK(parseCommand(v.data(), v.size(), c) && c.cmdId == 0xFFFF && c.opcode == OP_FIND_ME && c.arg == 0xFFFF,
+          "COMMAND con cmd_id y arg 0xFFFF: se lee sin desbordar");
+    CHECK(!argValid(OP_FIND_ME, c.arg) && !argValid(OP_SET_INTERVAL, c.arg), "y arg 0xFFFF queda fuera de rango (no sale por radio)"); }
+
   printf("\n%d verificaciones, %d fallas\n", checks, fails);
   return fails ? 1 : 0;
 }
