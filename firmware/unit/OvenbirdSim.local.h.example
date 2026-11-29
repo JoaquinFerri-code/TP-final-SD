@@ -1,0 +1,10 @@
+#pragma once
+
+// Copiar como OvenbirdSim.local.h y completar localmente.
+// No guardar el token real en Git.
+#define OB_SIM_BASE_URL      "https://iotplatform.ovenbirdconsulting.com.ar"
+#define OB_SIM_WIFI_SSID     "Wokwi-GUEST"
+#define OB_SIM_WIFI_PASS     ""
+#define OB_SIM_WIFI_CHANNEL  6
+#define OB_SIM_BRIDGE_TOKEN  "PEGAR_BRIDGE_TOKEN_AQUI"
+

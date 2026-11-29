@@ -31,6 +31,10 @@ RadioLoRa radio;
 #include "RadioSim.h"
 RadioSim radio;
 #endif
+#if OB_OVENBIRD_SIM
+#include "OvenbirdSim.h"
+OvenbirdSim ovenbird;
+#endif
 
 // ---- Diagnostico por Serial ----
 // Lineas que empiezan con "#", sin coordenadas, MAC ni datos sensibles. Se apagan
@@ -194,6 +198,22 @@ void handleTelemetry(const uint8_t* b, size_t n, const RxInfo& info, uint32_t no
   onCollarTelemetry(now);
   if (t.hasFw) onCollarFwVersion(t.fwMajor, t.fwMinor, t.fwPatch);
   publishStatus(now);
+#if OB_OVENBIRD_SIM
+  OvenbirdSim::Report report = {};
+  const uint8_t published = ObBle::publishedFix(unit.fix);
+  report.fix = published;
+  report.lat = (double)unit.fix.latE6 / 1000000.0;
+  report.lon = (double)unit.fix.lonE6 / 1000000.0;
+  report.hdop = unit.fix.hasQuality ? (float)unit.fix.hdopX100 / 100.0f : -1.0f;
+  report.battery = unit.status.batteryPct;
+  report.rssi = unit.status.rssiDbm;
+  report.snr = unit.status.snrDb;
+  report.collarOnline = unit.status.collarOnline;
+  report.fixAgeS = unit.fix.fixAgeS;
+  report.queuedAtMs = millis();
+  snprintf(report.fw, sizeof(report.fw), "%u.%u.%u", unit.fw[0], unit.fw[1], unit.fw[2]);
+  ovenbird.enqueue(report);
+#endif
   diag("telemetria seq %u fix publicado %u bat %u", t.seq, ObBle::publishedFix(unit.fix), t.batPct);
 }
 
@@ -342,6 +362,18 @@ void drawStatus(uint32_t now) {
     display.println();
   }
 
+#if OB_OVENBIRD_SIM
+  display.print(F("Cloud: "));
+  switch (ovenbird.state()) {
+    case OvenbirdSim::SIM_DISABLED:   display.println(F("sin token")); break;
+    case OvenbirdSim::WIFI_CONNECTING:display.println(F("WiFi...")); break;
+    case OvenbirdSim::WIFI_ERROR:     display.println(F("WiFi error")); break;
+    case OvenbirdSim::TIME_SYNC:      display.println(F("hora UTC...")); break;
+    case OvenbirdSim::READY:          display.println(F("Ovenbird OK")); break;
+    case OvenbirdSim::SENDING:        display.println(F("subiendo...")); break;
+    case OvenbirdSim::HTTP_ERROR:     display.println(F("HTTP error")); break;
+  }
+#else
   display.print(F("BLE: "));
 #if OB_BLE_ENABLED
   if (!ble.isStarted())        display.print(F("error"));
@@ -349,6 +381,7 @@ void drawStatus(uint32_t now) {
   else                         display.print(F("anunciando"));
 #else
   display.print(F("off"));
+#endif
 #endif
   display.print(F(" R:"));
 #if RADIO_USE_LORA
@@ -376,6 +409,10 @@ void setup() {
 
   Wire.begin(PIN_SDA, PIN_SCL);
   displayOk = display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+
+#if OB_OVENBIRD_SIM
+  ovenbird.begin();
+#endif
 
 #if OB_BLE_ENABLED
   bool bleOk = ble.begin(FW_VERSION_DEFAULT);   // si falla, el OLED muestra "BLE: error" y la unidad sigue

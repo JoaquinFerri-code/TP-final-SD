@@ -6,4 +6,4 @@ firmware = "build/sketch.ino.merged.bin"
 elf = "build/sketch.ino.elf"
 
 # Puerto RFC2217 de la unidad para firmware/tools/serial_bridge.py.
-# rfc2217ServerPort = 4001
+rfc2217ServerPort = 4001

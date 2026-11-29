@@ -33,6 +33,9 @@ constexpr uint8_t FW_DEFAULT_MAJOR = 1, FW_DEFAULT_MINOR = 0, FW_DEFAULT_PATCH =
 #ifndef OB_BLE_ENABLED
 #define OB_BLE_ENABLED 1
 #endif
+#ifndef OB_OVENBIRD_SIM
+#define OB_OVENBIRD_SIM 0
+#endif
 constexpr uint16_t BLE_ADV_MIN_MS    = 100;     // intervalo de advertising pedido por el perfil:
 constexpr uint16_t BLE_ADV_MAX_MS    = 500;     // entre 100 y 500 ms
 constexpr uint32_t OB_MIN_REPORT_MS  = 1000;    // Ovenbird acepta como maximo 1 reporte/s por dispositivo
