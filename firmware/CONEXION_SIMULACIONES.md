@@ -47,6 +47,12 @@ Abrí una terminal de PowerShell en la raíz del repositorio y ejecutá el coman
 py firmware/tools/serial_bridge.py --collar rfc2217://localhost:4000 --unit rfc2217://localhost:4001 --capture trafico.txt
 ```
 
+Para poder enviar comandos de prueba al collar desde esta misma terminal, agregá `--interactive`:
+
+```powershell
+py firmware/tools/serial_bridge.py --collar rfc2217://localhost:4000 --unit rfc2217://localhost:4001 --capture trafico.txt --interactive
+```
+
 El puente espera hasta 60 segundos a que estén disponibles los dos puertos. Cuando se conecte, mostrará `Puente activo; Ctrl+C para terminar.` y empezará a imprimir las tramas recibidas.
 
 No agregues una barra invertida (`\`) al final del comando en PowerShell: esa continuación de línea es de Bash. Si querés escribir el comando en varias líneas en PowerShell, usá el acento grave (`` ` ``), aunque se recomienda pegarlo en una sola línea.
@@ -73,6 +79,24 @@ py firmware/tools/frames.py decode trafico.txt
 ```
 
 El decodificador debe terminar con `0 invalidas` si todas las tramas capturadas tienen longitud y CRC correctos.
+
+## 6. Enviar comandos de prueba al collar
+
+Con el puente iniciado con `--interactive`, escribí en la terminal de Python uno de estos comandos y presioná Enter:
+
+```text
+find_me 10
+set_interval 15
+request_telemetry
+```
+
+- `find_me 10`: activa el buzzer y el LED del collar durante 10 segundos. Se admite de 0 a 60.
+- `set_interval 15`: cambia el intervalo de telemetría a 15 segundos. Se admite de 5 a 3600.
+- `request_telemetry`: solicita una telemetría inmediata con ACK.
+
+El puente genera automáticamente un `CMD_ID` nuevo y calcula el CRC. Vas a ver la trama de comando como `host -> collar` y la respuesta como `collar -> unidad`. Para salir del modo interactivo, escribí `quit`; también podés terminar el puente con `Ctrl+C`.
+
+Estos comandos de prueba se inyectan directamente en el puerto serie del collar. Sirven para probar el receptor del collar, los actuadores, el cambio de intervalo, el ACK y el retorno de telemetría. No prueban la ruta BLE ni la cola de comandos de la unidad: Wokwi tiene BLE desactivado en este firmware simulado.
 
 ## Problemas frecuentes
 
