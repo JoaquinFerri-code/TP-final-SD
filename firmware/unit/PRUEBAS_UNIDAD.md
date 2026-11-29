@@ -13,6 +13,7 @@ arduino-cli core install arduino:avr           # collar (Nano)
 arduino-cli lib install "NimBLE-Arduino" "LoRa" "Adafruit SSD1306" "Adafruit GFX Library" "TinyGPSPlus"
 ```
 - Para las pruebas en PC hace falta `g++`. `make` es opcional: más abajo están los comandos sin `make`.
+- Para conectar automáticamente las simulaciones hace falta `pyserial`: `python3 -m pip install pyserial`.
 - Para Wokwi hace falta la extensión **Wokwi for VS Code** con su licencia gratuita.
 - Para la placa: en el celular, **nRF Connect** (gratis) y la app **Ovenbird Smart** (APK de la cátedra).
 - La lista exacta de bibliotecas está en `unit/libraries.txt` y `collar/libraries.txt`.
@@ -76,26 +77,30 @@ Los vectores de la especificación común usan `DEV_ID 0x0401`. Para probarlos t
 
 ---
 
-## 4. Collar y unidad en Wokwi, pasando las tramas a mano
+## 4. Collar y unidad conectados en Wokwi
 
-1. Compilar:
+1. Compilar ambos en modo binario crudo (el puente reenvía bytes; no se usa el monitor serie hex):
    ```bash
-   cd firmware/collar && ./build.sh
-   cd ../unit && ./build.sh
+   cd firmware/collar && COLLAR_RADIOSIM_HEX=0 ./build.sh
+   cd ../unit && UNIT_RADIOSIM_HEX=0 ./build.sh
+   cd ../..  # volver a la raiz del repositorio
    ```
-2. Abrir **dos ventanas** de VS Code, una con `firmware/collar` y otra con `firmware/unit`, y arrancar Wokwi en cada una.
-3. **Del collar a la unidad:**
-   - Copiar una línea `AA 55 01 01 ...` del collar y pegarla en la unidad.
-   - Tiene que salir lo mismo que en la sección 3, paso 4.
-   - Repetirlo seguido, en menos de 60 s entre pegadas, para que no pase a offline.
-4. **De la unidad al collar:**
-   - Reiniciar la unidad, copiar su trama `AA 55 01 02 ...` y pegarla en el collar.
-   - El collar responde con un ACK `AA 55 01 03 ...` y, enseguida, una telemetría con FW.
-   - Pegar esa telemetría en la unidad. Si la FW del collar es distinta de `1.0.0`, sale `# collar fw x.y.z`.
+2. Abrir **dos ventanas** de VS Code: una con `firmware/collar` y otra con `firmware/unit`. Iniciar Wokwi en ambas y dejar visibles las dos simulaciones.
+3. Desde la raíz del repositorio, iniciar el puente:
+   ```bash
+   python3 firmware/tools/serial_bridge.py \
+     --collar rfc2217://localhost:4000 \
+     --unit rfc2217://localhost:4001 \
+     --capture trafico.txt
+   ```
+   Los puertos RFC2217 `4000` y `4001` están habilitados en los `wokwi.toml`. El puente espera hasta 60 s a que ambos estén disponibles.
+4. En la terminal del puente deben aparecer tramas decodificadas en ambos sentidos. La unidad pide telemetría al arrancar; el collar devuelve ACK y telemetría inmediata. Luego se reciben las telemetrías periódicas.
+5. Para validar y decodificar la captura:
+   ```bash
+   python3 firmware/tools/frames.py decode trafico.txt
+   ```
 
-> ⚠️ Pegar solo las líneas que empiezan con `AA 55`. Las líneas `#` tienen letras y números que la RadioSim lee como hex.
->
-> El ACK no se puede probar a mano: la unidad da el comando por perdido a los 4 s (4 envíos, uno por segundo), y el ACK pegado se ignora. El ACK se prueba en la placa (sección 6) o con el puente serie (pendiente).
+Wokwi no simula BLE; los comandos originados por la app requieren otra prueba. El comando `REQUEST_TELEMETRY` de arranque sí permite probar automáticamente el trayecto de comando, ACK y telemetría. No abras otro cliente serie para los mismos puertos mientras el puente está conectado.
 
 ---
 
@@ -198,7 +203,7 @@ Collar → unidad → app → nube → backend → mapa del frontend.
 
 ### Pruebas
 - [ ] Unidad sola en Wokwi (sección 3).
-- [ ] Collar + unidad en Wokwi pasando las tramas a mano (sección 4).
+- [ ] Collar + unidad conectados por el puente serie en Wokwi (sección 4).
 - [ ] Placa con nRF Connect (sección 5).
 - [ ] Placa + collar LoRa real, incluidos los ACK (sección 6).
 - [ ] Primer emparejamiento con la app y un código del frontend del grupo (sección 7). Depende del backend (B5) y del frontend (F4).
@@ -206,7 +211,7 @@ Collar → unidad → app → nube → backend → mapa del frontend.
 - [ ] Prueba cruzada con el collar de otro grupo: sin TLV `0x20`, la calidad tiene que salir "desconocida".
 
 ### Herramientas (opcionales, ayudan a probar sin hardware)
-- [ ] Script del puente serie entre las dos simulaciones (`rfc2217://localhost:4000` ↔ `:4001`). Antes, preguntar si la cátedra entrega uno.
+- [x] Script del puente serie entre las dos simulaciones (`rfc2217://localhost:4000` ↔ `:4001`): `tools/serial_bridge.py`.
 - [ ] `tools/frames.py`: agregar el subcomando `ack` y el motivo de `qflags` 7 (`REJ_FIX_DIM`).
 - [ ] `build.sh`: opción para cargar la placa, en lugar de usar `arduino-cli upload` a mano.
 

@@ -3,7 +3,5 @@ version = 1
 firmware = 'build/sketch.ino.hex'
 elf = 'build/sketch.ino.elf'
 
-# Opcional: expone el puerto serie del collar al PC (puerto TCP 4000), para
-# conectarlo con la Unidad o con un script. Descomentar solo cuando haga falta
-# y compilar el collar SIN el modo hex (comentar RADIOSIM_HEX_MONITOR en RadioSim.h).
-# rfc2217ServerPort = 4000
+# Puerto RFC2217 del collar para firmware/tools/serial_bridge.py.
+rfc2217ServerPort = 4000

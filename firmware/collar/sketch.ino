@@ -50,7 +50,7 @@ uint8_t lastAckResult = Proto::ACK_OK;
 // ---------------------------------------------------------------------
 // Diagnostico por Serial (solo en modo hex; sin coordenadas: dato sensible)
 // ---------------------------------------------------------------------
-#ifdef RADIOSIM_HEX_MONITOR
+#if RADIOSIM_HEX_MONITOR
 static const __FlashStringHelper* reasonText(uint8_t r) {
   switch (r) {
     case REJ_NONE:   return F("aceptada");

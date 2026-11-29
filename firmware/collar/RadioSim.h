@@ -3,17 +3,18 @@
 #include "Radio.h"
 #include "Protocol.h"
 
-// Dejar activo para probar a mano desde el Serial Monitor de Wokwi (hex).
-// COMENTAR esta linea cuando el collar se conecte por puente binario con la Unidad:
-// en modo binario NO se puede imprimir texto por Serial (corrompe el flujo).
-#define RADIOSIM_HEX_MONITOR
+// 1: tramas hex + diagnosticos para pruebas manuales en el monitor serie.
+// 0: bytes crudos, sin diagnosticos, para el puente con la Unidad.
+#ifndef RADIOSIM_HEX_MONITOR
+#define RADIOSIM_HEX_MONITOR 1
+#endif
 
 class RadioSim : public IRadio {
 public:
   bool begin() override { Serial.begin(115200); return true; }   // 115200 8N1 (acuerdo)
 
   bool send(const uint8_t* data, size_t len) override {
-#ifdef RADIOSIM_HEX_MONITOR
+#if RADIOSIM_HEX_MONITOR
     for (size_t i = 0; i < len; i++) {
       if (data[i] < 0x10) Serial.print('0');
       Serial.print(data[i], HEX);
@@ -30,7 +31,7 @@ public:
     uint32_t now = millis();
     while (Serial.available()) {
       int c = Serial.read();
-#ifdef RADIOSIM_HEX_MONITOR
+#if RADIOSIM_HEX_MONITOR
       // Se escribe en hex: "AA 55 01 02 ..." + Enter. Sin String ni buffer de linea.
       int v = hexVal(c);
       if (v >= 0) {
