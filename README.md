@@ -1,12 +1,76 @@
 # TP final IoT · Grupo 2 · Calidad de GPS
 
+Sistema de seguimiento de mascotas: un collar con GPS, una unidad que lo escucha por LoRa, la nube Ovenbird y nuestra app web **PATROCLO ¿Dónde está?** (backend NestJS + frontend Next.js).
+
 ## Descripción de la variante
 
-_Pendiente_
+**Qué pide la consigna.** La variante Calidad de GPS pide que la posición que ve el usuario sea confiable: reconocer las lecturas imprecisas o incoherentes (sin fix, con mala geometría de satélites, saltos imposibles), evitar que distorsionen el recorrido e indicar qué tan exacta es la ubicación que se muestra.
+
+**Cómo lo resuelve el sistema.** En dos capas:
+
+1. **Filtro principal, en la unidad.** El collar manda en cada telemetría la calidad del GPS en el TLV común `0x20` (satélites y HDOP), junto con el fix y la edad del fix. La unidad es la única que ve todos esos datos, así que ahí se decide: sin fix, con menos de 4 satélites, con HDOP mayor que 5, con una posición vieja o con un salto imposible, la unidad la publica sin fix, así no mueve el punto del mapa en vivo ni cuenta como una posición válida. Las aceptadas llegan a Ovenbird como el punto de datos `location` (`lat`, `lon`, `hdop`, `fix`). Un collar que no manda el TLV `0x20` no se filtra por satélites ni HDOP (su calidad es "desconocida"), pero sí por fix, posición vieja y saltos.
+2. **Segunda capa, en el backend.** Las lecturas que llegan a Ovenbird pueden venir de un collar de otro grupo que no filtra, o tener un HDOP alto que la unidad dejó pasar con otro umbral. El backend clasifica cada lectura con un clasificador propio (`backend/src/gps-quality/classifier.ts`), en este orden: `NO_FIX` (sin fix o posición fuera de rango), `LOW_QUALITY` (HDOP mayor que el umbral) y `JUMP` (velocidad imposible respecto del último punto válido). También estima la precisión en metros (`hdop × 2,5`) y un nivel (`HIGH`, `MEDIUM`, `LOW`, `UNKNOWN`, `NONE`).
+
+La variante agrega tres rutas al backend, marcadas en Swagger con `x-variant: gps-quality`:
+
+| Ruta | Para qué |
+|---|---|
+| `GET /pets/{petId}/gps-quality` | Precisión de la última lectura, hace cuánto llegó y cuántas lecturas se descartaron en el día. |
+| `GET /pets/{petId}/gps-track?from&to&includeFiltered` | Recorrido de un rango (hasta 7 días) con cada punto clasificado y un resumen por motivo. |
+| `GET/PUT /pets/{petId}/gps-settings` | Umbrales de la mascota (HDOP máximo y velocidad máxima). |
+
+Y en el frontend: el **indicador de precisión** debajo del mapa en vivo (verde, amarillo, rojo o gris, con "±X m · hace N min"), un **círculo** de radio igual a la precisión sobre el punto de la mascota, la pantalla **Recorrido** con la línea de los puntos válidos y el interruptor "Mostrar descartados" (en gris, con su motivo), y el formulario de **umbrales**.
+
+**Convivencia con otros grupos.** El backend anuncia la variante en `GET /api/v1/capabilities` (`"variants": ["gps-quality"]`). El frontend muestra las pantallas de la variante solo si el backend la anuncia: con el backend de otro grupo funciona en modo base y no llama a ninguna ruta `/gps-*`. Del lado del collar, uno de otro grupo que no mande el TLV `0x20` aparece con precisión "desconocida", sin que se descarten sus lecturas.
+
+El detalle de las rutas está en [`docs/API_Calidad_GPS.md`](docs/API_Calidad_GPS.md) y las decisiones, en [Decisiones de diseño](#decisiones-de-diseño).
 
 ## Arquitectura
 
-_Pendiente (diagrama)._
+```mermaid
+flowchart LR
+  subgraph campo["Producto (placa real)"]
+    collar["Collar<br/>Arduino Nano + GPS"]
+    unidad["Unidad<br/>ESP32"]
+    app["App Ovenbird Smart<br/>(celular)"]
+  end
+
+  subgraph sim["Simulación en Wokwi"]
+    collarSim["Collar simulado"]
+    unidadSim["Unidad simulada<br/>UNIT_TARGET=wokwi-ovenbird"]
+  end
+
+  cloud["Ovenbird Cloud"]
+  backend["Backend<br/>NestJS · puerto 3001"]
+  db[("PostgreSQL 16")]
+  front["Frontend<br/>Next.js · puerto 3000<br/>PATROCLO ¿Dónde está?"]
+
+  collar -->|"LoRa (trama binaria + TLV 0x20)"| unidad
+  unidad -->|"BLE (perfil v1)"| app
+  app -->|"HTTPS"| cloud
+
+  collarSim -->|"UART por puente RFC2217<br/>(serial_bridge.py)"| unidadSim
+  unidadSim -.->|"Wi-Fi + HTTPS<br/>POST /v1/ingest"| cloud
+
+  backend -->|"SDK @ovenbird/node"| cloud
+  backend -->|"Prisma"| db
+  front -->|"REST /api/v1 (JWT)"| backend
+  front -->|"SDK @ovenbird/react<br/>(token del mapa)"| cloud
+```
+
+| Componente | Quién lo hace | Responsabilidad |
+|---|---|---|
+| Collar (Arduino Nano + GPS + LoRa) | Grupo 2 · subgrupo firmware | Lee el GPS, filtra en origen, manda telemetría por LoRa con la calidad (TLV `0x20`) y atiende comandos (hacer sonar, cambiar el intervalo). |
+| Unidad (ESP32 + LoRa + BLE) | Grupo 2 · subgrupo firmware | Valida las tramas del collar, aplica el filtro principal de la variante, sabe si el collar está en línea y expone el perfil BLE común para la app. |
+| App Ovenbird Smart | Cátedra (Ovenbird) | Empareja la unidad con un código y lleva sus datos a la nube por HTTPS. |
+| Ovenbird Cloud | Cátedra (Ovenbird) | Guarda dispositivos, estado e historial de cada punto de datos; emite códigos de emparejamiento y tokens del mapa. |
+| Backend (NestJS) | Grupo 2 · subgrupo backend y frontend | API REST del contrato común: usuarios, mascotas, vínculo con el collar, token del mapa y las rutas de calidad de GPS. Es el único que conoce el `clientSecret` de Ovenbird. |
+| Base de datos (PostgreSQL) | Grupo 2 · subgrupo backend y frontend | Usuarios, mascotas, vínculo mascota ↔ collar, códigos de emparejamiento y umbrales por mascota. Las lecturas del GPS no se guardan: se leen del historial de Ovenbird. |
+| Frontend (Next.js) | Grupo 2 · subgrupo backend y frontend | Pantallas de la app: sesión, mascotas, emparejar y vincular el collar, mapa en vivo, indicador de precisión, recorrido y umbrales. |
+
+**Flujo principal.** El collar manda su posición por LoRa a la unidad; la unidad la filtra y la pasa por BLE a la app, que la sube a Ovenbird. El backend nunca recibe tramas: cuando el frontend pide la calidad o el recorrido de una mascota, el backend busca el collar vinculado en su base, le pide a Ovenbird el estado o el historial con `@ovenbird/node`, clasifica las lecturas y responde por `/api/v1`. En la simulación, la unidad de Wokwi salta la app y sube directo a Ovenbird por Wi-Fi, porque Wokwi no simula Bluetooth; del backend para adelante todo es igual.
+
+**Por qué el mapa en vivo no pasa por el backend.** El mapa y la ficha de estado se actualizan cada pocos segundos. Si pasaran por el backend, cada pantalla abierta sumaría pedidos al servidor y a Ovenbird sin agregar nada. Por eso el frontend le pide al backend solo un **token de corta duración** (`POST /embed-token`, 15 minutos por defecto) que sirve únicamente para los collares del usuario, y con ese token `@ovenbird/react` habla directo con Ovenbird. El `clientSecret` sigue solo en el backend. Lo que sí pasa por el backend es lo que necesita nuestra lógica: la calidad, el recorrido filtrado y los umbrales.
 
 ## Cómo ejecutar cada componente
 
@@ -42,6 +106,8 @@ PostgreSQL 16 corre en Docker. El contenedor se llama `tp_mascotas_db`, usa el p
 
 Para apagar la base: `docker compose down` (los datos quedan en el volumen). `docker compose down -v` también **borra los datos**.
 
+**PostgreSQL en la nube (sin Docker).** También se puede usar una base PostgreSQL alojada, por ejemplo en [Neon](https://neon.tech): alcanza con poner su cadena de conexión en `DATABASE_URL` de `backend/.env`, con `?sslmode=require` al final (por ejemplo `postgresql://USUARIO:CLAVE@HOST/tp_mascotas?sslmode=require`), y aplicar las migraciones con `npm run prisma:deploy`. En ese caso no hace falta Docker ni el `.env` de la raíz.
+
 ### Backend
 
 API REST en NestJS 10 + TypeScript, puerto `3001`.
@@ -74,7 +140,7 @@ Una vez levantado:
 
 En Swagger, el botón **Authorize** recibe el `accessToken` de `POST /auth/login` para probar las rutas protegidas.
 
-Rutas implementadas hasta ahora:
+Rutas implementadas:
 
 | Módulo | Rutas |
 |---|---|
@@ -109,9 +175,10 @@ Next.js 14 (App Router) + TypeScript, puerto `3000`. La app se llama **PATROCLO 
    ```bash
    npm run dev                   # desarrollo, http://localhost:3000
    # o bien, para producción:
-   npm run build
-   npm run start
+   npm run build                 # compila la app optimizada en .next/
+   npm run start                 # la sirve en http://localhost:3000
    ```
+   En modo producción, las variables `NEXT_PUBLIC_*` quedan fijas al compilar: si se cambian (por ejemplo, para apuntar al backend de otro grupo), hay que volver a correr `npm run build`. El build descarga las tipografías de Google Fonts, así que necesita conexión a Internet.
 
 Pantallas: `/login` (ingresar), `/registro` (crear cuenta), `/mascotas` ("Mis mascotas": listado de a 20 con páginas, botones para el collar, editar y borrar; `/` lleva ahí), `/mascotas/nueva` (alta), `/mascotas/{id}/editar` (edición), `/mascotas/{id}/collar` (emparejar, vincular y desvincular el collar), `/mascotas/{id}/recorrido` (recorrido filtrado, solo con la variante de calidad de GPS) y `/mapa` (mapa en vivo y estado de cada collar). Las de mascotas y el mapa piden sesión: sin sesión llevan al login y, después de entrar, vuelven a la pantalla pedida. Borrar una mascota o desvincular un collar pide confirmación en un diálogo propio. Con datos de prueba existe siempre el usuario `demo@example.com` / `demo1234`, que arranca con dos mascotas (Firulais y Michi). Los usuarios que se registran, las mascotas que se cargan y los collares duran hasta recargar la página.
 
@@ -148,7 +215,78 @@ Las pruebas no necesitan el backend ni Ovenbird: reemplazan `fetch` o usan los d
 
 ### Firmware
 
-_Pendiente._
+El firmware está en [`firmware/`](firmware/): el collar (Arduino Nano) en `collar/`, la unidad (ESP32) en `unit/`, la trama común en `common/Protocol.h`, las pruebas en la PC en `test/` y dos herramientas en `tools/` (el puente serie entre simulaciones y un decodificador de tramas). Esta sección es un resumen; el paso a paso completo está en:
+
+- [`firmware/unit/PRUEBAS_UNIDAD.md`](firmware/unit/PRUEBAS_UNIDAD.md): requisitos, pruebas en la PC, Wokwi, placa con nRF Connect, cableado LoRa y app.
+- [`firmware/CONEXION_SIMULACIONES.md`](firmware/CONEXION_SIMULACIONES.md): conectar el collar y la unidad de Wokwi con el puente serie.
+- [`firmware/unit/OVENBIRD_SIM_WOKWI.md`](firmware/unit/OVENBIRD_SIM_WOKWI.md): la unidad de Wokwi subiendo a Ovenbird por Wi-Fi.
+- [`firmware/OVENBIRD_WIFI_Y_BACKEND.md`](firmware/OVENBIRD_WIFI_Y_BACKEND.md): cómo se relaciona ese modo con el backend.
+
+**Proyectos de Wokwi:** **ENLACE A WOKWI: completar** (collar y unidad, sin claves ni identificadores reales).
+
+**Requisitos (una sola vez).** [`arduino-cli`](https://arduino.github.io/arduino-cli/) en el `PATH`, la extensión **Wokwi for VS Code** (con su licencia gratuita), Git Bash para los `build.sh`, y Python 3 con PySerial para el puente:
+
+```bash
+arduino-cli core install arduino:avr            # collar (Nano)
+arduino-cli core install esp32:esp32            # unidad (ESP32)
+arduino-cli lib install "TinyGPSPlus" "LoRa" "Adafruit SSD1306" "Adafruit GFX Library" "NimBLE-Arduino"
+py -m pip install pyserial                      # o: python3 -m pip install pyserial
+```
+
+**Destinos de compilación.** Cada `build.sh` copia los fuentes a `build/sketch/` y compila con `arduino-cli`; no hace falta editar `Config.h`. Los `wokwi.toml` ya apuntan a lo que generan.
+
+| Comando (Git Bash) | Qué compila |
+|---|---|
+| `cd firmware/collar && ./build.sh` | Collar para Wokwi, con el radio simulado por el puerto serie (en texto hexadecimal, para pegar tramas a mano). |
+| `cd firmware/collar && COLLAR_RADIOSIM_HEX=0 ./build.sh` | Collar para Wokwi en bytes crudos, para conectarlo con la unidad por el puente. |
+| `cd firmware/collar && COLLAR_RADIO=lora ./build.sh` | Collar para la placa, con el módulo LoRa real. |
+| `cd firmware/unit && ./build.sh` | Unidad para Wokwi (`UNIT_TARGET=wokwi`, por defecto): radio simulado en hexadecimal y sin BLE. |
+| `cd firmware/unit && UNIT_RADIOSIM_HEX=0 ./build.sh` | Lo mismo, en bytes crudos, para el puente con el collar. |
+| `cd firmware/unit && UNIT_TARGET=wokwi-ovenbird ./build.sh` | Unidad para Wokwi que además **sube los datos a Ovenbird por Wi-Fi** (bytes crudos, sin BLE). Necesita `OvenbirdSim.local.h` (ver abajo). |
+| `cd firmware/unit && UNIT_TARGET=placa ./build.sh` | Unidad para la placa: LoRa real (SX1278) y BLE. |
+
+En PowerShell, la variable se pone antes: `$env:UNIT_TARGET = "wokwi-ovenbird"; bash build.sh`.
+
+**Pruebas en la PC (sin placa ni Wokwi):** `cd firmware/test && make test-unit && make test` (necesita `g++`; los comandos sin `make` están en `PRUEBAS_UNIDAD.md` §1). Cubren la trama LoRa, el perfil BLE, los filtros de GPS y la cola de comandos, y tienen que terminar con `0 fallas`.
+
+#### Collar y unidad en Wokwi
+
+1. Compilar los dos en bytes crudos: el collar con `COLLAR_RADIOSIM_HEX=0 ./build.sh` y la unidad con `UNIT_RADIOSIM_HEX=0 ./build.sh` (o con `UNIT_TARGET=wokwi-ovenbird`, ver más abajo).
+2. Abrir `firmware/collar` y `firmware/unit` en **dos ventanas** de VS Code y, en cada una, `F1` → **Wokwi: Start Simulator**. El collar expone el puerto RFC2217 `4000` y la unidad el `4001`.
+3. Desde la raíz del repositorio, conectar las dos simulaciones con el puente (en una sola línea):
+   ```bash
+   py firmware/tools/serial_bridge.py --collar rfc2217://localhost:4000 --unit rfc2217://localhost:4001 --capture trafico.txt
+   ```
+4. En la terminal del puente aparecen las tramas decodificadas: la unidad pide telemetría, el collar responde con un ACK y después llegan las telemetrías periódicas de la ruta GPS simulada, con lecturas aceptadas y rechazadas. Si solo hay tráfico del collar, reiniciar la simulación de la unidad. Con `--interactive` se le pueden mandar comandos al collar (`find_me 10`, `set_interval 15`).
+
+Los monitores serie de Wokwi muestran caracteres raros en este modo: es normal, porque transportan bytes binarios.
+
+#### Unidad de Wokwi conectada a Ovenbird (prueba de punta a punta)
+
+Wokwi no simula Bluetooth, así que la unidad no puede hablar con la app. Con `UNIT_TARGET=wokwi-ovenbird` hace ella misma lo que haría la app: se conecta a la red `Wokwi-GUEST`, sincroniza la hora y manda cada reporte a Ovenbird con `POST /v1/ingest`. Es una ruta de prueba: no reemplaza el camino con BLE de la placa.
+
+1. **Emparejar la unidad simulada.** En el frontend, en la pantalla "Collar" de una mascota, tocar "Emparejar collar" y copiar el código (vale 10 minutos). Canjearlo en Ovenbird con `POST /v1/app/pair` y este cuerpo, usando un `uid` **nuevo** que no se haya usado antes:
+   ```json
+   { "code": "<código del frontend>", "productId": "ob.lora.unit", "uid": "<uid nuevo>", "name": "Unidad G2 Wokwi" }
+   ```
+   La respuesta trae el `bridgeToken` del dispositivo. El `uid` tiene que ser nuevo porque un dispositivo que ya existe en Ovenbird conserva su fecha de creación y no aparece como disponible con un código nuevo (ver [Pruebas de punta a punta](#pruebas-de-punta-a-punta-e-interoperabilidad)).
+2. **Configurar el token sin subirlo.** Copiar `firmware/unit/OvenbirdSim.local.h.example` a `firmware/unit/OvenbirdSim.local.h` y poner el `bridgeToken` en `OB_SIM_BRIDGE_TOKEN` (el resto ya viene para Wokwi). Git ignora ese archivo: el token no va en ningún archivo versionado, ni en el proyecto público de Wokwi, ni en capturas. Como el gateway público de Wokwi puede ver el tráfico, usar el token de un dispositivo de prueba.
+3. **Compilar y correr.** La unidad con `UNIT_TARGET=wokwi-ovenbird ./build.sh` y el collar con `COLLAR_RADIOSIM_HEX=0 ./build.sh`; arrancar las dos simulaciones y el puente como en la sección anterior. El OLED de la unidad muestra el estado en la línea `Cloud:` (`WiFi...`, `hora UTC...`, `subiendo...`) hasta llegar a `Ovenbird OK`. Si muestra `sin token` o `HTTP <código>`, la tabla de diagnóstico está en `OVENBIRD_SIM_WOKWI.md`.
+4. **Vincular y mirar.** En la pantalla "Collar", el dispositivo aparece en "Collares disponibles"; se vincula a la mascota y se ven la posición en vivo en el mapa, el indicador de precisión y el recorrido filtrado.
+
+La unidad solo sube `location` cuando aceptó el fix; una lectura que rechaza no llega a Ovenbird, así que el backend no puede contarla entre sus descartados.
+
+#### En la placa
+
+La unidad se compila con `UNIT_TARGET=placa` y el collar con `COLLAR_RADIO=lora`, y se cargan con `arduino-cli upload` (el puerto se ve con `arduino-cli board list`):
+
+```bash
+cd firmware/unit && UNIT_TARGET=placa ./build.sh
+arduino-cli upload  -p COMy --fqbn esp32:esp32:esp32 --input-dir build
+arduino-cli monitor -p COMy -c baudrate=115200
+```
+
+Para probarla: con **nRF Connect** en el celular se busca `OB-XXXX`, se leen sus características fijas (`ob.lora.unit`, la MAC como `uid`, versión de protocolo y de firmware), se reciben las notificaciones de estado y se escriben comandos (tabla en `PRUEBAS_UNIDAD.md` §5). Con el collar real se agregan los módulos LoRa Ra-01 a 3,3 V con antena (cableado en §6). Por último, el primer emparejamiento con la app Ovenbird Smart tiene que hacerse con un código de **nuestro frontend**, dentro de sus 10 minutos (§7). **Este camino no se probó**: no tuvimos una placa ESP32.
 
 ## Variables de entorno
 
@@ -167,7 +305,7 @@ Los archivos `.env` no se suben a Git. Cada carpeta tiene su `.env.example`, sin
 | Variable | Obligatoria | Para qué sirve | Ejemplo |
 |---|:---:|---|---|
 | `PORT` | no (`3001`) | Puerto HTTP del backend. | `3001` |
-| `DATABASE_URL` | **sí** | Conexión de Prisma a PostgreSQL. Mismo usuario, clave y base que el `.env` raíz. | `postgresql://tp_user:una-clave-local@localhost:5432/tp_mascotas` |
+| `DATABASE_URL` | **sí** | Conexión de Prisma a PostgreSQL. Con Docker, mismo usuario, clave y base que el `.env` raíz; con una base en la nube (Neon), su cadena de conexión con `?sslmode=require`. | `postgresql://tp_user:una-clave-local@localhost:5432/tp_mascotas` |
 | `JWT_SECRET` | **sí** | Clave con la que se firman los JWT (HS256). Larga y aleatoria. | `<texto aleatorio de 64 caracteres>` |
 | `JWT_EXPIRES_IN_S` | no (`3600`) | Vida del token, en segundos. | `3600` |
 | `OVENBIRD_URL` | no | URL base de Ovenbird Cloud. | `https://iotplatform.ovenbirdconsulting.com.ar` |
@@ -212,7 +350,7 @@ Y estas, del frontend:
 - **Pantallas con sesión como panel de control.** Una barra lateral coral fija a la izquierda (logo y nombre arriba; con sesión, un saludo con un avatar propio y el nombre del usuario; Mis mascotas, Mapa y Diagnóstico con sus íconos, y abajo "Salir"; la sección actual en blanco y con `aria-current`) y, en el área principal, una franja coral con el título y la acción principal, y tarjetas blancas debajo. Mapa y Recorrido van en dos columnas desde 1024 px: el mapa a la izquierda y la lista de mascotas, o el resumen y los umbrales, a la derecha. En el celular (< 768 px) la barra lateral pasa a ser una barra de íconos fija abajo, y el contenido deja lugar para que no quede tapado. En modo oscuro la barra y la franja usan el coral oscuro del panel del login. Los mapas siguen sin cambios por dentro: su marco avisa a Leaflet cuando cambia de ancho.
 - **Mascotas con un dibujo de su especie.** Sin foto, cada mascota se muestra con una silueta blanca propia en SVG (gato, perro o, para cualquier otra especie, la huella del logo), en vez de la inicial. En "Mis mascotas" la silueta o la foto va en un cuadrado con el color de la especie (gato amarillo, perro celeste, otro verde oliva), que se repite solo en los botones "Collar" y "Editar"; "Borrar" va relleno en frambuesa con texto blanco. El texto de esos botones es marrón oscuro, con contraste AA en claro y oscuro.
 
-- **Next.js 14, no la última versión.** `@ovenbird/react` 1.0.0 solo admite React 18, y el App Router de Next 15 y 16 exige React 19. Se usa 14.2.35, el último parche de la rama 14. `npm audit` marca problemas de Next 14 que solo se corrigieron en Next 16. La mayoría afecta funciones que este frontend no usa: optimización de imágenes, Server Actions, middleware y rewrites. Hay que revisarlo antes de desplegar (paso I2).
+- **Next.js 14, no la última versión.** `@ovenbird/react` 1.0.0 solo admite React 18, y el App Router de Next 15 y 16 exige React 19. Se usa 14.2.35, el último parche de la rama 14. `npm audit` marca problemas de Next 14 que solo se corrigieron en Next 16. La mayoría afecta funciones que este frontend no usa: optimización de imágenes, Server Actions, middleware y rewrites. Conviene revisarlo antes de desplegar en un servidor público.
 - **Un solo cliente de la API (`src/lib/api.ts`).** Todas las pantallas llaman al backend por ahí. Agrega el token, arma la URL con `NEXT_PUBLIC_API_URL` y convierte cualquier falla en un `ApiError` con `title`, `detail`, `code` y `errors`. También tolera backends de otros grupos que no respeten del todo el formato RFC 9457. Si un pedido con token recibe `401`, cierra la sesión.
 - **Sesión en un solo lugar.** El token vive en `localStorage` (`src/lib/session.ts`) y `SessionProvider` guarda el usuario de `GET /auth/me` y las variantes de `GET /capabilities`. Al recargar la página se recuperan del token guardado. La sesión se cierra con "Salir", con un `401` de la API o desde otra pestaña, y las pantallas protegidas (`RequireAuth`) llevan al login. Después de entrar se vuelve a la pantalla pedida (`?next=`), solo si es una ruta interna.
 - **Variantes según el backend.** `useHasVariant('gps-quality')` es `true` solo si el backend anunció la variante. Si `/capabilities` responde `404` (o falla), se toma `variants = []` y la app funciona en modo base, sin pantallas de variantes. En el registro se aceptan los dos códigos de email repetido del acuerdo: `EMAIL_ALREADY_EXISTS` y `EMAIL_TAKEN`.
@@ -228,7 +366,7 @@ Y estas, del frontend:
 
 ## Justificación de los requisitos no funcionales
 
-Solo lo que ya está resuelto. Del frontend, por ahora están el esqueleto, la sesión (login, registro y capacidades), las pantallas de mascotas, el emparejamiento y vínculo del collar, el mapa en vivo con el estado del collar y las pantallas de calidad de GPS. De la variante de calidad de GPS están el clasificador, sus rutas (`/gps-quality`, `/gps-track` y los umbrales en `/gps-settings`) y sus pantallas, probadas con Ovenbird simulado y datos de prueba, y de punta a punta con nuestro firmware simulado en Wokwi (ver [Pruebas de punta a punta e interoperabilidad](#pruebas-de-punta-a-punta-e-interoperabilidad)).
+Cubre el backend, el frontend y la variante de calidad de GPS (clasificador, rutas `/gps-quality`, `/gps-track` y `/gps-settings`, y sus pantallas). Todo está probado con Ovenbird simulado y datos de prueba, y de punta a punta con nuestro firmware simulado en Wokwi (ver [Pruebas de punta a punta e interoperabilidad](#pruebas-de-punta-a-punta-e-interoperabilidad)). Los requisitos propios del firmware están en la documentación de [`firmware/`](firmware/).
 
 - **Interoperabilidad.** El backend respeta el contrato común de los 8 grupos, así cualquier frontend puede usarlo cambiando solo la URL: prefijo `/api/v1`, JSON en inglés y `camelCase`, IDs como texto, fechas ISO 8601 en UTC, paginación `{ data, meta }` y `GET /capabilities`. Swagger documenta cada ruta, con sus códigos de error. Del otro lado, el frontend toma la URL del backend de una sola variable (`NEXT_PUBLIC_API_URL`). Si otro backend no devuelve RFC 9457, el frontend igual muestra un error legible. Si no tiene `/capabilities` o no anuncia `gps-quality`, el frontend oculta las pantallas de la variante, no llama a sus rutas y sigue funcionando (hay pruebas de ese caso). Si un backend que sí la anuncia devuelve valores raros (un nivel desconocido, fechas inválidas), el frontend los toma como "sin dato" en vez de romperse.
 - **Usabilidad en celular y escritorio.** El diseño base arranca por el celular y se amplía en pantallas grandes. Los botones miden al menos 44 px de alto. Hay modo oscuro automático. Las animaciones (el perro y el pin del login, y la silueta de las tarjetas de "Mis mascotas" al pasar el mouse) se apagan si el sistema pide reducir el movimiento (`prefers-reduced-motion`). Los colores pasan WCAG AA en los dos modos, el foco del teclado se ve siempre (un contorno grueso del color del texto) y ningún estado se indica solo con color: el nivel de precisión, la conexión, los avisos, los errores y las confirmaciones llevan además texto y un punto, un borde o un símbolo. La carga y los errores se muestran con dos componentes reutilizables (`Loading` y `ErrorMessage`), así todas las pantallas los muestran igual. Los formularios validan en el navegador antes de enviar, muestran los errores debajo de cada campo (también los `errors[]` que devuelve el backend) y marcan los campos con `aria-invalid` para los lectores de pantalla. Las acciones que no se pueden deshacer, o que cortan algo en uso (borrar una mascota, desvincular un collar), piden confirmación en un diálogo propio, usable con teclado (`Escape` cancela y el foco vuelve al botón), en lugar de `window.confirm`.
