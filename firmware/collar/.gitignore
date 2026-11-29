@@ -1,0 +1,5 @@
+# Binarios y dependencias generadas
+build/
+.deps/
+test_pc
+test_pc.exe
