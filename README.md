@@ -217,7 +217,9 @@ Las pruebas no necesitan el backend ni Ovenbird: reemplazan `fetch` o usan los d
 
 El firmware está en [`firmware/`](firmware/): el collar (Arduino Nano) en `collar/`, la unidad (ESP32) en `unit/`, la trama común en `common/Protocol.h`, las pruebas en la PC en `test/` y dos herramientas en `tools/` (`serial_bridge.py`, el puente serie entre simulaciones, y `frames.py`, que decodifica tramas). La configuración de cada placa está en su `Config.h` (pines, `DEV_ID`, umbrales del filtro, tiempos) y las bibliotecas, en su `libraries.txt`.
 
-**Proyectos de Wokwi:** **ENLACE A WOKWI: completar** (collar y unidad, sin claves ni identificadores reales).
+**Proyectos de Wokwi:** 
+   **Collar**: https://wokwi.com/projects/482069640605289473
+   **Unidad ESP32**: https://wokwi.com/projects/482070458899405825
 
 **Requisitos (una sola vez).** [`arduino-cli`](https://arduino.github.io/arduino-cli/) en el `PATH`, la extensión **Wokwi for VS Code** (con su licencia gratuita), Git Bash para los `build.sh`, y Python 3 con PySerial para el puente:
 
